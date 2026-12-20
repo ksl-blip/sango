@@ -1,0 +1,3433 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=4,user-scalable=yes,viewport-fit=cover">
+<title>三國志III 復古體驗版</title>
+<style>
+:root{
+  --bg:#080e1e; --panel:#10224f; --gold:#e8d9a8; --gold2:#e8c86a;
+  --ink:#ece5d0; --dim:#9fb3d9; --red:#c0392b; --cyan:#6fa8dc; --green:#3f7a4f;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#05070d;overflow:hidden;color:var(--ink);
+  font-family:"Songti SC","Noto Serif TC","Noto Serif CJK TC","Source Han Serif TC",serif;}
+body{display:flex;align-items:center;justify-content:center}
+#stage{width:1000px;height:620px;position:relative;transform-origin:50% 50%;}
+#app{width:1000px;height:620px;position:relative;background:var(--bg);}
+.frame{background:linear-gradient(180deg,#13295e,#0b1a3f);
+  border:2px solid var(--gold);
+  box-shadow:inset 0 0 0 1px #7a8fc0, inset 0 0 26px #00000088;}
+.frame-red{border-color:#c07a5a;box-shadow:inset 0 0 0 1px #8a4a3a,inset 0 0 26px #00000088}
+
+/* ---------- HUD ---------- */
+.hud{height:44px;display:flex;align-items:center;gap:14px;padding:0 12px;font-size:13px;letter-spacing:1px}
+.hud .date{font-size:15px;color:var(--gold2);min-width:150px}
+.ap{display:flex;gap:3px;align-items:center}
+.pip{width:9px;height:9px;border:1px solid #6b86bd;transform:rotate(45deg)}
+.pip.on{background:var(--gold2);border-color:var(--gold2);box-shadow:0 0 6px #e8c86a88}
+.res{display:flex;gap:12px;color:var(--dim);font-size:12px}
+.res b{color:var(--ink);font-weight:normal}
+.hud .spacer{flex:1}
+.role{display:flex;gap:2px}
+.role button{font:12px serif;padding:3px 8px;background:#0c1d44;color:var(--dim);border:1px solid #35507f;cursor:pointer}
+.role button.on{color:var(--gold2);border-color:var(--gold2);background:#16305f}
+
+/* ---------- MAP ---------- */
+.maprow{height:512px;display:flex;gap:4px;padding:0 4px}
+.mapbox{width:776px;height:512px;position:relative;overflow:hidden}
+.mapbox svg{position:absolute;left:0;top:0;width:100%;height:100%}
+.side{width:212px;height:512px;padding:8px;overflow-y:auto;font-size:12px;line-height:1.5}
+.side::-webkit-scrollbar{width:6px}
+.side::-webkit-scrollbar-thumb{background:#35507f}
+.foot{height:56px;display:flex;align-items:center;padding:0 8px;gap:6px;margin:0 4px}
+
+/* ---------- generic ---------- */
+.btn{font:13px/1.25 serif;color:var(--ink);background:linear-gradient(180deg,#1c3c76,#0f2450);
+  border:1px solid #6b86bd;padding:5px 10px;cursor:pointer;letter-spacing:1px}
+.btn:hover{border-color:var(--gold2);color:#fff3c4}
+.btn:disabled{opacity:.3;cursor:not-allowed}
+.btn.gold{border-color:var(--gold2);color:var(--gold2)}
+.btn.red{border-color:#c46a4a;color:#e8a08a}
+.btn.sm{padding:2px 7px;font-size:12px}
+.hr{height:1px;background:linear-gradient(90deg,transparent,#7a8fc0,transparent);margin:8px 0}
+.tag{font-size:11px;padding:1px 5px;border:1px solid #6b86bd;color:var(--dim)}
+.bar{height:9px;background:#08152e;border:1px solid #35507f;position:relative;margin:2px 0 6px}
+.bar i{position:absolute;left:0;top:0;bottom:0;display:block}
+.tiny{font-size:11px;color:var(--dim)}
+.hl{color:var(--gold2)}
+.bad{color:#e08a72}
+.good{color:#8fd0a0}
+
+/* ---------- modal ---------- */
+#modal{position:absolute;inset:0;display:none;z-index:20;background:#03060dcc;backdrop-filter:blur(1px)}
+#modal.on{display:block}
+#modal .box{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:860px;height:540px;
+  padding:10px 12px;display:flex;flex-direction:column}
+.boxtitle{display:flex;align-items:center;gap:10px;font-size:15px;color:var(--gold2);letter-spacing:2px;margin-bottom:6px}
+.boxtitle .spacer{flex:1}
+.boxbody{flex:1;overflow-y:auto;padding-right:4px;font-size:13px}
+.boxbody::-webkit-scrollbar{width:7px}
+.boxbody::-webkit-scrollbar-thumb{background:#35507f}
+
+/* ---------- city panel ---------- */
+.tabs{display:flex;gap:2px;margin-bottom:8px}
+.tabs button{flex:1;padding:5px;font:13px serif;background:#0c1d44;color:var(--dim);border:1px solid #35507f;cursor:pointer;letter-spacing:2px}
+.tabs button.on{color:var(--gold2);border-color:var(--gold2);background:#1a3568}
+.cols{display:flex;gap:10px}
+.col{-:0}
+
+/* ---------- portrait ---------- */
+.por{display:inline-block;vertical-align:middle}
+.pcard{border:1px solid #35507f;background:#0a1936;padding:6px;display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.pcard:hover{border-color:var(--gold2)}
+.pcard .nm{font-size:13px;color:var(--ink)}
+.pcard .st{font-size:11px;color:var(--dim);line-height:1.4}
+
+/* ---------- battle ---------- */
+.bwrap{position:absolute;inset:0;display:flex;gap:4px;padding:4px}
+.board{width:836px;height:532px;position:absolute;overflow:hidden}
+#bhud{position:absolute;left:4px;top:4px;width:996px;height:36px;display:flex;align-items:center;gap:10px;padding:0 10px;font-size:13px}
+.tile{position:absolute;width:38px;height:38px;border-right:1px solid #ffffff0d;border-bottom:1px solid #ffffff0d}
+.t-plain{background:#345a3c}
+.t-forest{background:#1f4a2c;background-image:repeating-linear-gradient(45deg,#2c6138 0 3px,#1f4a2c 3px 8px)}
+.t-hill{background:#5a5240;background-image:repeating-linear-gradient(-45deg,#6b6250 0 4px,#584f3d 4px 8px)}
+.t-river{background:#1b4b7a;background-image:repeating-linear-gradient(0deg,#2a6296 0 2px,#1b4b7a 2px 9px)}
+.t-bridge{background:#8a6a3a}
+.t-wall{background:#565663;background-image:repeating-linear-gradient(90deg,#62626f 0 8px,#4a4a56 8px 10px),linear-gradient(180deg,#00000055,#00000000)}
+.t-gate{background:#a5732a}
+.t-city{background:#3a4460;background-image:repeating-linear-gradient(0deg,#434e6b 0 10px,#333c55 10px 12px)}
+.t-keep{background:#4d3f34;background-image:repeating-linear-gradient(45deg,#5c4a3c 0 6px,#463a30 6px 9px)}
+.t-fire{background:#7a2f1a}
+.unit{position:absolute;width:32px;height:32px;border-radius:50%;border:2px solid #fff;
+  display:flex;align-items:center;justify-content:center;font-size:12px;color:#fff;
+  transition:transform .22s ease-out,opacity .3s;box-shadow:0 0 8px #000a;z-index:5}
+.unit.sel{box-shadow:0 0 0 2px var(--gold2),0 0 14px var(--gold2)}
+.unit.acted{filter:grayscale(.7) brightness(.8)}
+.unit.chaos{box-shadow:0 0 0 2px #b58cff, 0 0 10px #8a5cff88!important}
+.unit.dead{opacity:0;transform:scale(.6)}
+.unit .hp{position:absolute;left:0;right:0;bottom:-5px;height:3px;background:#000}
+.unit .hp i{display:block;height:100%;background:#7fd08a}
+.fxfloat{position:absolute;font-size:13px;color:#ff9a7a;pointer-events:none;animation:floatUp .9s ease-out forwards;z-index:9;text-shadow:0 0 4px #000}
+@keyframes floatUp{0%{opacity:1;transform:translateY(0)}100%{opacity:0;transform:translateY(-34px)}}
+.shake{animation:shake .16s linear 2}
+@keyframes shake{0%{transform:translate(0)}25%{transform:translate(3px,-2px)}50%{transform:translate(-3px,2px)}75%{transform:translate(2px,2px)}100%{transform:translate(0)}}
+.blink{animation:blink .45s linear 3}
+@keyframes blink{0%,100%{opacity:.3}50%{opacity:1}}
+.tile.chaosblink{animation:chaosblink .5s linear 3;box-shadow:inset 0 0 0 2px #b58cff, inset 0 0 12px #8a5cff88}
+@keyframes chaosblink{0%,100%{filter:brightness(1)}50%{filter:brightness(1.5) hue-rotate(40deg)}}
+.tile.rockblink{animation:rockblink .4s linear 2;box-shadow:inset 0 0 0 2px #cfd8e6}
+@keyframes rockblink{0%{filter:brightness(1.8)}100%{filter:brightness(1)}}
+.tile.flood{animation:flood .55s linear 2;box-shadow:inset 0 0 0 2px #6fb8ff, inset 0 0 14px #3f8fe088}
+@keyframes flood{0%,100%{filter:brightness(1)}50%{filter:brightness(1.6) hue-rotate(-15deg)}}
+.logbox{font-size:12px;line-height:1.6;color:var(--dim);overflow-y:auto;height:250px}
+
+/* ---------- duel ---------- */
+.duel{position:absolute;inset:0;background:radial-gradient(circle at 50% 40%,#1a2b52,#05080f 70%)}
+.dfloor{position:absolute;left:0;right:0;bottom:90px;height:2px;background:linear-gradient(90deg,transparent,#e8d9a855,transparent)}
+.dp{position:absolute;bottom:262px;transition:transform .25s ease-out}
+.dp.left{left:90px}
+.dp.right{right:90px}
+.dp.lunge{transform:translateX(70px)}
+.dp.lunge.r{transform:translateX(-70px)}
+.dp.hit{animation:shit .25s linear}
+@keyframes shit{0%,100%{transform:translateX(0)}30%{transform:translateX(-14px)}70%{transform:translateX(8px)}}
+.dname{position:absolute;width:224px;text-align:center;font-size:18px;color:var(--gold2);letter-spacing:4px;text-shadow:0 2px 8px #000}
+.dbar{position:absolute;width:280px}
+.dbar .lab{font-size:11px;color:#cfd6e6;display:flex;justify-content:space-between;margin-bottom:3px}
+.dbar .bar{height:12px;border:1px solid #ffffff28;background:#0a1020 }
+.slash{position:absolute;left:50%;top:45%;width:340px;height:340px;margin:-170px 0 0 -170px;pointer-events:none;opacity:0}
+.slash.go{animation:slash .5s ease-out}
+.dp.fall{animation:dfall .65s ease-in forwards}
+@keyframes dfall{to{transform:translateY(46px) rotate(84deg);filter:grayscale(1) brightness(.65)}}
+.dmgfloat{position:absolute;left:50%;top:26%;transform:translateX(-50%);font-size:27px;font-weight:700;
+  text-shadow:0 0 10px #000,0 2px 4px #000;pointer-events:none;animation:dmg .95s ease-out forwards;z-index:7}
+@keyframes dmg{0%{opacity:0;transform:translate(-50%,12px) scale(.7)}18%{opacity:1;transform:translate(-50%,0) scale(1.18)}
+  100%{opacity:0;transform:translate(-50%,-46px) scale(1)}}
+.ultstamp{position:absolute;left:50%;top:36%;transform:translate(-50%,-50%);font-size:62px;letter-spacing:16px;
+  color:#e8c86a;text-shadow:0 0 18px #ffb84a,0 0 44px #ff6a2a;pointer-events:none;z-index:6;
+  animation:ultstamp .85s ease-out forwards}
+@keyframes ultstamp{0%{opacity:0;transform:translate(-50%,-50%) scale(2.5) rotate(-7deg)}
+  22%{opacity:1}70%{opacity:1;transform:translate(-50%,-50%) scale(1) rotate(-7deg)}
+  100%{opacity:0;transform:translate(-50%,-50%) scale(1.15) rotate(-7deg)}}
+.duelflash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:5;animation:dflash .32s ease-out}
+@keyframes dflash{0%{opacity:.8}100%{opacity:0}}
+.ultready{animation:ultready .9s ease-in-out infinite}
+@keyframes ultready{0%,100%{box-shadow:0 0 0 1px #e8c86a55}50%{box-shadow:0 0 0 2px #e8c86a,0 0 16px #e8c86a99}}
+@keyframes slash{0%{opacity:0;stroke-dashoffset:100%}20%{opacity:1}100%{opacity:0;stroke-dashoffset:0}}
+.narr{position:absolute;left:50%;top:56px;transform:translateX(-50%);width:640px;text-align:center;
+  font-size:15px;color:#f4e9c8;letter-spacing:1px;line-height:1.7;text-shadow:0 2px 8px #000}
+
+
+/* ---------- mobile ---------- */
+body.mob{display:block;overflow-x:hidden;overflow-y:auto;-webkit-text-size-adjust:100%}
+body.mob #stage{width:100vw;min-height:100vh;height:auto;transform:none!important}
+body.mob #app{width:100vw;min-height:100vh;height:auto;overflow-x:auto}
+body.mob .hud{height:auto;flex-wrap:wrap;gap:8px;padding:6px 8px;font-size:12px}
+body.mob .hud .date{min-width:auto;font-size:14px}
+body.mob .maprow{height:auto;flex-direction:column;gap:6px;padding:0 6px}
+body.mob .mapbox{width:100%;height:34vh;min-height:190px}
+body.mob .side{width:100%;height:auto;max-height:none;overflow:visible;font-size:12.5px;padding:8px}
+body.mob .foot{height:auto;flex-wrap:wrap;gap:6px;padding:8px 6px;margin:0 6px}
+body.mob .foot .spacer{display:none}
+body.mob .foot .btn{padding:9px 8px;font-size:13px}
+body.mob #modal{position:fixed;inset:0;height:100vh;overflow-y:auto;overflow-x:hidden}
+body.mob #modal .box{width:100vw;height:auto;min-height:100vh;left:0;top:0;transform:none;padding:8px 10px 24px;border-width:0}
+body.mob .boxbody{overflow:visible;height:auto}
+body.mob .boxbody{font-size:13.5px}
+body.mob .menu .btn{width:72vw;padding:12px;font-size:16px}
+body.mob .logo{font-size:40px}
+body.mob #bhud{position:static!important;left:auto!important;top:auto!important;width:auto!important;height:auto!important;
+  display:flex!important;flex-wrap:wrap!important;row-gap:4px!important;column-gap:8px!important;
+  font-size:12px!important;padding:6px 8px!important;margin:4px 6px!important}
+body.mob #board{position:relative!important;left:auto!important;top:auto!important;margin:6px auto!important;flex:none}
+body.mob #bside{position:relative!important;left:auto!important;top:auto!important;width:auto!important;height:auto!important;
+  margin:6px;padding:8px;font-size:13px;overflow:visible}
+body.mob #bside .btn{padding:10px 6px;font-size:15px}
+body.mob .duel{min-height:100vh}
+body.mob #dmid{display:none}
+body.mob .dbtns .btn{padding:11px 9px;font-size:15px}
+body.mob .narr{width:94vw;font-size:13px;top:12px}
+body.mob .duel{position:relative;inset:auto;display:flex;flex-direction:column;gap:6px;padding:6px 8px 8px;min-height:100vh;box-sizing:border-box}
+body.mob .duel .narr{position:static;width:100%;transform:none;font-size:13.5px;line-height:1.9;flex:1;display:flex;flex-direction:column;justify-content:center;padding:10px 0}
+body.mob .duel .narr::before{content:"戰 況";display:block;font-size:11px;letter-spacing:7px;color:#e8c86a88;margin-bottom:8px}
+body.mob .duel .narr{border-top:1px solid #e8d9a81f;border-bottom:1px solid #e8d9a81f;margin-top:4px}
+body.mob .dstage{display:flex;gap:8px;align-items:flex-start}
+body.mob .dcol{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center}
+body.mob .dcol .dp{position:static;bottom:auto;left:auto;right:auto;width:100%;transition:transform .25s}
+body.mob .dcol .dp svg{width:100%;height:auto}
+body.mob .dcol .dp.lunge{transform:translateX(26px)}
+body.mob .mname{font-size:16px;color:var(--gold2);letter-spacing:3px;margin-top:2px;text-shadow:0 2px 6px #000}
+body.mob .mbar{width:100%;margin-top:6px}
+body.mob .mbar .lab{font-size:10.5px;display:flex;justify-content:space-between;color:#cfd6e6;margin-bottom:2px}
+body.mob .mbar .bar{height:10px;border:1px solid #ffffff28;background:#0a1020}
+body.mob .duel .slash{width:78vw;height:78vw;left:50%;top:34%;margin:0 0 0 -39vw}
+body.mob .dbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:auto;padding:10px 0 0}
+body.mob .dbtns .btn{width:100%;padding:12px 6px;font-size:15px}
+body.mob .biowrap{flex-direction:column!important;gap:6px!important}
+body.mob .biowrap>div:first-child{display:flex;justify-content:center;width:100%}
+body.mob .bstats{gap:10px!important;flex-wrap:wrap}
+body.mob .bstats>div{min-width:56px}
+body.mob .pcard{width:100%!important}
+body.mob .dbtns .btn.red{grid-column:1/-1}
+body.mob #toast{bottom:auto;top:74px;font-size:14px}
+body.mob .boxbody .btn.sm{padding:8px 12px;font-size:13px;min-height:34px}
+body.mob .marchrow{flex-direction:column;gap:10px}
+body.mob .marchlist{width:100%!important}
+body.mob .marchset{order:-1}
+body.mob .marchset>div[style*="display:flex"] .btn{flex:1;padding:9px 4px;font-size:14px}
+body.mob #bside .cmds{display:grid!important;grid-template-columns:1fr 1fr!important;gap:6px!important}
+body.mob .cstat{display:block!important;width:auto!important;padding:0 0 6px}
+body.mob .cbodyrow{flex-direction:column!important}
+body.mob #modal .tabs button{padding:10px 4px;font-size:14px}
+body.mob .unit .uname{position:absolute;top:-15px;left:50%;transform:translateX(-50%);font-size:9.5px;
+  white-space:nowrap;background:#000000a8;padding:0 3px;border-radius:2px;line-height:1.35;letter-spacing:0}
+/* ---------- title ---------- */
+.title{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:radial-gradient(circle at 50% 35%,#16305f,#05080f 75%)}
+.logo{font-size:52px;letter-spacing:14px;color:var(--gold2);text-shadow:0 0 24px #e8c86a55,0 4px 0 #7a4a1a}
+.logosub{font-size:13px;letter-spacing:6px;color:var(--dim);margin-top:6px}
+.menu{margin-top:34px;display:flex;flex-direction:column;gap:10px;width:230px}
+.menu .btn{padding:9px;font-size:15px;letter-spacing:4px}
+.scenlist{display:flex;gap:14px;margin-top:20px}
+.scencard{width:230px;padding:12px;cursor:pointer;font-size:12px;line-height:1.6}
+.scencard:hover{border-color:var(--gold2);box-shadow:0 0 16px #e8c86a33}
+.scencard h3{font-size:16px;color:var(--gold2);letter-spacing:2px;margin-bottom:6px}
+.note{font-size:11px;color:#7a8fc0}
+
+/* ---------- toast ---------- */
+#toast{position:absolute;left:50%;bottom:70px;transform:translateX(-50%);z-index:30;
+  background:#0a1936ee;border:1px solid var(--gold2);padding:7px 16px;font-size:13px;color:#fff3c4;display:none}
+#toast.on{display:block;animation:tin .3s}
+@keyframes tin{from{opacity:0;transform:translate(-50%,10px)}to{opacity:1;transform:translate(-50%,0)}}
+</style>
+</head>
+<body>
+<div id="stage"><div id="app"></div><div id="modal"></div><div id="toast"></div></div>
+<script>
+/* =====================================================================
+   §0 BALANCE —— 所有平衡常數集中此處
+   ===================================================================== */
+const B = {
+  apBase: 4, apPerGen: 0.2, apCap: 12,
+  taxMonth: 1, harvestMonth: 7, taxRateDefault: 40,
+  staminaMax: 100, staminaRegen: 40,
+  devBase: {agri:6, comm:6, water:5, order:6},
+  devGold: {agri:20, comm:20, water:25, order:6},
+  devStamina: 12, ceil: 100,
+  troopGold: 2, troopPopCap: 0.25, troopOrderLoss: 0.25,
+  trainBase: 3, trainStamina: 15,
+  battleK: 0.17, battleMin: 0.03,
+  foodPerKiloDay: 0.05,
+  duelHP: 80, duelHPScale: 0.4,
+  marchFoodDays: 34
+};
+
+/* =====================================================================
+   §1 DATA —— 城池 / 劇本 / 寶物 / 建言規則 / 武將表
+   ===================================================================== */
+// [id, 名, 州, x, y, size, terrain, pop, agri, comm, water, order, troops, train, morale, gold, food, wall, 太守, 兵種傾向]
+const CITIES_RAW = [
+  ["luoyang","洛陽","司隸",430,240,"大","平原",118,62,70,48,42,17,72,70,40,58,2600,"g_dongzhuo","cav"],
+  ["changan","長安","司隸",300,200,"大","山地",104,56,54,46,35,14,64,62,34,50,2400,"g_lisu","cav"],
+  ["jinyang","晉陽","并州",400,105,"中","山地",68,44,38,32,48,8,56,58,16,24,1800,"g_gaogan","cav"],
+  ["ye","鄴","冀州",580,120,"大","平原",102,66,58,50,60,16,68,66,38,56,2200,"g_yanliang","inf"],
+  ["pingyuan","平原","青州",720,150,"小","平原",58,38,34,38,54,7,48,52,13,19,1500,"g_liubei","inf"],
+  ["puyang","濮陽","兗州",670,240,"中","平原",74,46,40,44,56,9,56,60,19,28,1700,"g_baoxin","inf"],
+  ["chenliu","陳留","兗州",520,300,"中","平原",86,52,58,46,60,11,60,64,23,35,1800,"g_caocao","inf"],
+  ["xuchang","許昌","豫州",455,392,"中","平原",80,54,50,52,58,10,58,62,21,31,1750,"g_maojie","inf"],
+  ["wan","宛","荊州",370,360,"中","平原",76,48,44,40,50,8,54,56,18,26,1650,"g_lougui","inf"],
+  ["xiangyang","襄陽","荊州",392,486,"大","河川",96,56,58,56,64,13,62,66,32,46,2300,"g_caimao","inf"],
+  ["shouchun","壽春","揚州",700,350,"中","河川",88,54,56,44,54,12,58,60,26,38,1900,"g_sunjan","inf"],
+  ["xiapi","下邳","徐州",790,260,"中","平原",84,50,48,46,60,11,58,62,22,32,1850,"g_taoqian","inf"],
+  // —— 幽州 ——
+  ["ji","薊","幽州",705,70,"中","平原",72,46,40,36,52,9,54,58,18,26,1700,"g_gongsunzan","cav"],
+  ["beiping","北平","幽州",775,48,"中","平原",66,42,36,34,50,8,52,56,16,24,1650,"g_yangang","cav"],
+  ["xiangping","襄平","幽州",845,55,"小","山地",48,34,30,28,54,5,46,52,12,18,1450,"g_shanjing","inf"],
+  ["nanpi","南皮","冀州",640,130,"中","平原",70,46,42,40,52,8,54,58,17,25,1700,"g_hanmeng","inf"],
+  ["julu","鉅鹿","冀州",610,175,"小","平原",56,38,34,34,50,6,48,54,13,20,1500,"g_chunyuqiong","inf"],
+  ["shangdang","上黨","并州",470,140,"小","山地",54,36,32,30,52,6,50,56,12,18,1550,"g_gaogan","cav"],
+  // —— 涼州 ——
+  ["wuwei","武威","涼州",135,110,"中","平原",62,40,34,30,48,8,50,56,15,22,1600,"g_mateng","cav"],
+  ["tianshui","天水","涼州",212,205,"中","山地",68,44,36,34,50,9,52,56,16,24,1650,"g_hansui","cav"],
+  ["anding","安定","涼州",258,150,"小","平原",52,34,30,30,48,6,48,54,12,18,1500,"g_pangde","cav"],
+  // —— 司隸 ——
+  ["hongnong","弘農","司隸",372,232,"小","山地",54,36,34,32,44,7,52,56,14,20,1550,"g_zhangji","inf"],
+  ["henei","河內","司隸",500,205,"中","平原",72,46,44,42,46,9,56,60,18,26,1700,"g_wangyun","inf"],
+  // —— 青州 ——
+  ["beihai","北海","青州",838,180,"中","平原",70,48,46,40,56,9,54,58,18,26,1700,"g_kongrong","inf"],
+  ["linzi","臨淄","青州",775,195,"中","平原",76,50,52,42,54,10,56,60,20,28,1750,"g_wuanguo","inf"],
+  // —— 徐州 ——
+  ["xiaopei","小沛","徐州",725,300,"小","平原",58,40,38,40,56,7,50,54,14,22,1500,"g_caobao","inf"],
+  ["guangling","廣陵","徐州",845,320,"中","河川",74,46,48,50,54,9,54,58,19,27,1700,"g_chendeng","inf"],
+  // —— 豫州 ——
+  ["runan","汝南","豫州",540,405,"中","平原",82,50,46,42,50,10,54,58,20,30,1750,"g_yuanshu","inf"],
+  ["qiao","譙","豫州",600,345,"小","平原",54,38,40,44,58,6,50,56,15,23,1500,"g_jiling","inf"],
+  // —— 荊州 ——
+  ["xinye","新野","荊州",385,405,"小","平原",56,40,36,40,56,6,50,56,13,20,1500,"g_wenpin","inf"],
+  ["jiangling","江陵","荊州",405,520,"大","河川",94,56,60,58,62,13,60,64,30,44,2250,"g_huangzu","inf"],
+  ["jiangxia","江夏","荊州",520,495,"中","河川",78,48,50,56,56,10,56,60,22,32,1800,"g_zhangyun","inf"],
+  ["changsha","長沙","荊州",560,536,"中","平原",70,46,42,44,52,9,52,56,18,26,1700,"g_hanxuan","inf"],
+  ["wuling","武陵","荊州",438,540,"小","山地",52,36,30,34,50,6,48,52,13,19,1450,"g_jinxuan","inf"],
+  ["lingling","零陵","荊州",492,580,"小","山地",50,34,30,32,52,5,46,52,12,18,1450,"g_liudu","inf"],
+  ["guiyang","桂陽","荊州",602,568,"小","山地",48,32,28,30,50,5,46,50,12,17,1450,"g_zhaofan","inf"],
+  // —— 揚州 ——
+  ["lujiang","廬江","揚州",655,425,"中","河川",68,44,44,48,54,8,52,56,17,25,1650,"g_zhangxun","inf"],
+  ["jianye","建業","揚州",755,410,"中","河川",80,50,54,52,58,10,56,60,22,32,1800,"g_liuyao","inf"],
+  ["wu","吳","揚州",828,455,"中","河川",76,50,52,54,60,9,54,58,21,30,1750,"g_yanbaihu","inf"],
+  ["kuaiji","會稽","揚州",862,515,"中","河川",72,48,50,50,56,9,54,58,19,28,1700,"g_wanglang","inf"],
+  ["chaisang","柴桑","揚州",600,470,"小","河川",54,38,38,46,54,6,50,54,15,22,1500,"g_zhangying","inf"],
+  // —— 益州 ——
+  ["hanzhong","漢中","益州",300,302,"中","山地",66,42,38,40,54,8,52,56,16,24,1700,"g_zhanglu","inf"],
+  ["zitong","梓潼","益州",243,350,"小","山地",54,38,32,36,56,6,50,54,14,21,1500,"g_wuyi","inf"],
+  ["chengdu","成都","益州",200,408,"大","平原",108,64,66,60,66,15,62,66,36,50,2400,"g_liuyan","inf"],
+  ["jiangzhou","江州","益州",285,440,"中","山地",74,46,40,38,54,9,52,56,18,26,1700,"g_zhangren","inf"],
+  ["yongan","永安","益州",350,470,"小","山地",52,34,32,36,54,6,50,54,14,20,1550,"g_yanyan","inf"]
+];
+const ROADS = [
+  // 中原核心
+  ["luoyang","changan"],["luoyang","chenliu"],["luoyang","wan"],["luoyang","jinyang"],
+  ["jinyang","ye"],["ye","pingyuan"],["ye","puyang"],["pingyuan","puyang"],
+  ["puyang","chenliu"],["puyang","xiapi"],["chenliu","xuchang"],["xuchang","shouchun"],
+  ["xuchang","wan"],["wan","xiangyang"],["xiangyang","shouchun"],["xiapi","shouchun"],
+  ["changan","wan"],
+  // 幽燕 / 河北
+  ["xiangping","beiping"],["beiping","ji"],["ji","nanpi"],["nanpi","ye"],["nanpi","julu"],
+  ["julu","ye"],["julu","pingyuan"],["ji","nanpi"],["nanpi","pingyuan"],
+  // 并州
+  ["shangdang","jinyang"],["shangdang","luoyang"],["shangdang","henei"],
+  // 涼州
+  ["wuwei","anding"],["anding","tianshui"],["tianshui","changan"],["anding","changan"],
+  // 司隸
+  ["hongnong","changan"],["hongnong","luoyang"],["henei","luoyang"],["henei","chenliu"],
+  // 青州
+  ["beihai","linzi"],["linzi","pingyuan"],["linzi","puyang"],
+  // 徐州
+  ["xiaopei","xiapi"],["xiaopei","puyang"],["xiaopei","shouchun"],
+  ["guangling","xiapi"],["guangling","shouchun"],
+  // 豫州
+  ["runan","xuchang"],["runan","qiao"],["qiao","xuchang"],["qiao","shouchun"],["runan","wan"],
+  // 荊州
+  ["xinye","wan"],["xinye","xiangyang"],["xinye","xuchang"],
+  ["jiangling","xiangyang"],["jiangling","jiangxia"],["jiangling","wuling"],
+  ["jiangling","changsha"],["jiangling","yongan"],
+  ["jiangxia","chaisang"],["jiangxia","changsha"],["jiangxia","lujiang"],
+  ["changsha","lingling"],["lingling","guiyang"],["guiyang","changsha"],
+  ["wuling","changsha"],["wuling","lingling"],
+  // 揚州
+  ["lujiang","shouchun"],["lujiang","chaisang"],["lujiang","jianye"],
+  ["jianye","wu"],["wu","kuaiji"],["kuaiji","jianye"],["chaisang","jianye"],
+  // 益州
+  ["hanzhong","changan"],["hanzhong","zitong"],["hanzhong","xiangyang"],
+  ["zitong","chengdu"],["zitong","jiangzhou"],["chengdu","jiangzhou"],
+  ["jiangzhou","yongan"],["yongan","jiangling"]
+];
+
+const SCENARIOS = {
+ s189:{ id:"s189", name:"董卓討伐戰", year:189, month:1, day:1,
+   desc:"靈帝崩，董卓入洛陽、遷都長安，關東諸侯起兵討逆；幽燕、涼州、江東各據一方，天下四十餘城皆在棋局之中。",
+   playerChoices:["dong","shao","gongsun","wei","liu","tao","yuan","biao","mateng","liuyan","zhanglu","kongrong","liuyao"],
+   factions:{
+     dong:{name:"董卓",color:"#8e3b3b",cities:["luoyang","changan","hongnong","henei"],gold:70,food:92,fame:30,lord:"g_dongzhuo"},
+     shao:{name:"袁紹",color:"#2f6f4f",cities:["ye","jinyang","shangdang","julu","nanpi"],gold:60,food:80,fame:74,lord:"g_yuanshao"},
+     gongsun:{name:"公孫瓚",color:"#3f6f7f",cities:["ji","beiping","xiangping"],gold:34,food:48,fame:50,lord:"g_gongsunzan"},
+     wei:{name:"曹操",color:"#2f4f8f",cities:["chenliu","puyang","xuchang"],gold:40,food:52,fame:52,lord:"g_caocao"},
+     liu:{name:"劉備",color:"#b8862f",cities:["pingyuan"],gold:14,food:24,fame:46,lord:"g_liubei"},
+     tao:{name:"陶謙",color:"#6f5f2f",cities:["xiapi","xiaopei","guangling"],gold:34,food:48,fame:40,lord:"g_taoqian"},
+     yuan:{name:"袁術",color:"#7f4f7f",cities:["runan","qiao","shouchun","lujiang"],gold:46,food:62,fame:58,lord:"g_yuanshu"},
+     biao:{name:"劉表",color:"#4f6f8f",cities:["xiangyang","wan","xinye","jiangling","jiangxia","chaisang","changsha","wuling","lingling","guiyang"],gold:62,food:86,fame:56,lord:"g_liubiao"},
+     mateng:{name:"馬騰",color:"#8f6f3f",cities:["wuwei","tianshui","anding"],gold:26,food:36,fame:48,lord:"g_mateng"},
+     liuyan:{name:"劉焉",color:"#5f7f4f",cities:["chengdu","zitong","jiangzhou","yongan"],gold:40,food:58,fame:44,lord:"g_liuyan"},
+     zhanglu:{name:"張魯",color:"#6f6f3f",cities:["hanzhong"],gold:18,food:28,fame:40,lord:"g_zhanglu"},
+     kongrong:{name:"孔融",color:"#4f7f8f",cities:["beihai","linzi"],gold:20,food:30,fame:52,lord:"g_kongrong"},
+     liuyao:{name:"劉繇",color:"#7f6f4f",cities:["jianye","wu","kuaiji"],gold:28,food:40,fame:44,lord:"g_liuyao"}
+   }},
+ s194:{ id:"s194", name:"群雄割據", year:194, month:1, day:1,
+   desc:"董卓已死，李傕郭汜挾天子於關中；呂布據濮陽與曹操爭兗州，河北袁紹坐大，江東初定。",
+   playerChoices:["wei","lvbu","shao","gongsun","liu","yuan","biao","lijue","mateng","liuyan","zhanglu","kongrong","liuyao"],
+   factions:{
+     wei:{name:"曹操",color:"#2f4f8f",cities:["chenliu","xuchang","qiao","julu"],gold:60,food:78,fame:62,lord:"g_caocao"},
+     lvbu:{name:"呂布",color:"#8f5f2f",cities:["puyang"],gold:20,food:26,fame:70,lord:"g_lvbu"},
+     shao:{name:"袁紹",color:"#2f6f4f",cities:["ye","jinyang","shangdang","nanpi","pingyuan"],gold:70,food:92,fame:80,lord:"g_yuanshao"},
+     gongsun:{name:"公孫瓚",color:"#3f6f7f",cities:["ji","beiping","xiangping"],gold:28,food:40,fame:48,lord:"g_gongsunzan"},
+     liu:{name:"劉備",color:"#b8862f",cities:["xiapi","xiaopei","guangling"],gold:30,food:44,fame:58,lord:"g_liubei"},
+     yuan:{name:"袁術",color:"#7f4f7f",cities:["runan","shouchun","lujiang"],gold:48,food:62,fame:62,lord:"g_yuanshu"},
+     biao:{name:"劉表",color:"#4f6f8f",cities:["xiangyang","wan","xinye","jiangling","jiangxia","chaisang","changsha","wuling","lingling","guiyang"],gold:62,food:86,fame:62,lord:"g_liubiao"},
+     lijue:{name:"李傕",color:"#8e3b3b",cities:["luoyang","changan","hongnong","henei"],gold:56,food:70,fame:22,lord:"g_lijue"},
+     mateng:{name:"馬騰",color:"#8f6f3f",cities:["wuwei","tianshui","anding"],gold:26,food:36,fame:50,lord:"g_mateng"},
+     liuyan:{name:"劉焉",color:"#5f7f4f",cities:["chengdu","zitong","jiangzhou","yongan"],gold:40,food:58,fame:48,lord:"g_liuyan"},
+     zhanglu:{name:"張魯",color:"#6f6f3f",cities:["hanzhong"],gold:18,food:28,fame:42,lord:"g_zhanglu"},
+     kongrong:{name:"孔融",color:"#4f7f8f",cities:["beihai","linzi"],gold:20,food:30,fame:50,lord:"g_kongrong"},
+     liuyao:{name:"劉繇",color:"#7f6f4f",cities:["jianye","wu","kuaiji"],gold:26,food:38,fame:44,lord:"g_liuyao"}
+   },
+   absent:["g_dongzhuo","g_liiru","g_huaxiong","g_wangyun","g_lisu","g_dongmin","g_sunjan"],
+   extra:{ lijue:["g_guosi","g_zhangji","g_fanhou","g_niufu","g_xurong","g_jiaxu","g_huzhen","g_duanwei"],
+           lvbu:["g_chengong","g_gaoshun","g_zhangliao"] }},
+ s208:{ id:"s208", name:"赤壁前夜", year:208, month:7, day:1,
+   desc:"曹操併河北、定荊北，號稱八十萬眾南下；孫劉聯盟成否未決，西有馬騰、劉璋、張魯未附。",
+   playerChoices:["wei","sun","liu","biao","mateng","liuzhang","zhanglu"],
+   factions:{
+     wei:{name:"曹操",color:"#2f4f8f",cities:["ye","jinyang","shangdang","julu","nanpi","ji","beiping","xiangping","luoyang","changan","hongnong","henei","chenliu","puyang","xuchang","qiao","runan","beihai","linzi","xiapi","xiaopei","guangling","pingyuan"],gold:320,food:400,fame:92,lord:"g_caocao"},
+     sun:{name:"孫權",color:"#8f2f5f",cities:["shouchun","lujiang","jianye","wu","kuaiji","chaisang"],gold:90,food:120,fame:74,lord:"g_sunquan"},
+     liu:{name:"劉備",color:"#b8862f",cities:["xinye"],gold:14,food:22,fame:70,lord:"g_liubei"},
+     biao:{name:"劉表",color:"#4f6f8f",cities:["xiangyang","wan","jiangling","jiangxia","changsha","wuling","lingling","guiyang"],gold:80,food:110,fame:64,lord:"g_liubiao"},
+     mateng:{name:"馬騰",color:"#8f6f3f",cities:["wuwei","tianshui","anding"],gold:30,food:40,fame:52,lord:"g_mateng"},
+     liuzhang:{name:"劉璋",color:"#5f7f4f",cities:["chengdu","zitong","jiangzhou","yongan"],gold:70,food:96,fame:46,lord:"g_liuzhang"},
+     zhanglu:{name:"張魯",color:"#6f6f3f",cities:["hanzhong"],gold:26,food:40,fame:44,lord:"g_zhanglu"}
+   },
+   absent:["g_dongzhuo","g_liiru","g_huaxiong","g_lijue","g_guosi","g_zhangji","g_fanhou","g_niufu","g_xurong","g_wangyun","g_lisu","g_dongmin","g_huzhen","g_duanwei",
+           "g_lvbu","g_chengong","g_gaoshun","g_sunjan","g_taishici",
+           "g_yuanshao","g_yanliang","g_wenchou","g_chunyuqiong","g_tianfeng","g_jushou","g_shenpei","g_fengji","g_guotu","g_xuyou","g_xunchen","g_yuantan","g_gaogan","g_jiangqi","g_luxiang","g_lukuang",
+           "g_gongsunzan","g_gongsunyue","g_yangang","g_shanjing","g_tiankai",
+           "g_yuanshu","g_jiling","g_zhangxun","g_qiaorui","g_yanxiang",
+           "g_taoqian","g_caobao","g_zairong","g_liuyan","g_liuyao","g_yanbaihu","g_zhangying"],
+   extra:{ wei:["g_zhanghe","g_gaolan","g_jiaxu","g_zhangliao","g_simayi","g_xushu","g_wanglang"],
+           sun:["g_zhouyu","g_lusu","g_zhangzhao","g_yufan","g_ganning"],
+           liuzhang:["g_zhangren","g_yanyan","g_wuyi","g_huangquan"],
+           liu:["g_zhaoyun","g_zhugeliang"] }}
+};
+
+const ITEMS = [
+ {id:"it_yuchang",name:"玉璽",bonus:{fame:8},desc:"受命於天，既壽永昌。"},
+ {id:"it_chitu",name:"赤兔馬",bonus:{str:6},desc:"日行千里，人中呂布。"},
+ {id:"it_qinglong",name:"青龍偃月刀",bonus:{str:8},desc:"關羽神兵。"},
+ {id:"it_zhangba",name:"丈八蛇矛",bonus:{str:7},desc:"張飛神兵。"},
+ {id:"it_fangtian",name:"方天畫戟",bonus:{str:9},desc:"呂布神兵。"},
+ {id:"it_qingnang",name:"青囊書",bonus:{int:5},desc:"華佗醫術。"},
+ {id:"it_mengde",name:"孟德新書",bonus:{lead:4,int:3},desc:"曹操兵法。"},
+ {id:"it_baguazhen",name:"八陣圖",bonus:{int:6},desc:"諸葛亮所遺。"},
+ {id:"it_dilujian",name:"雌雄雙股劍",bonus:{str:5},desc:"劉備佩劍。"},
+ {id:"it_taoyuan",name:"桃園結義帖",bonus:{cha:5},desc:"義結金蘭。"}
+];
+
+const ADVISOR_RULES = [
+ {id:"noAdvisor",pri:0,cond:(c,f)=>!f.advisor,text:()=>"主公，帳中尚無軍師。請擇智謀之士任之，方可運籌帷幄。"},
+ {id:"starving",pri:1,cond:c=>c.food < c.troops*1.5,text:c=>`${c.name}僅餘糧${fmt(c.food)}，敵若來犯，恐不逾兩月，宜速糴糧。`},
+ {id:"threat",pri:2,cond:(c,s)=>neighbors(c).some(n=>hostile(n,c)&&n.troops>c.troops*1.15),
+   text:c=>`${nameOf(threatOf(c))}屯兵${fmt(threatOf(c).troops)}，倍於我城，宜增戍或結援。`},
+ {id:"lowTrain",pri:2,cond:c=>c.train<55,text:c=>`${c.name}士卒未練（${c.train}），臨陣恐亂，宜先操演。`},
+ {id:"lowOrder",pri:3,cond:c=>c.order<40,text:c=>`${c.name}民心僅${c.order}，賦斂過重，宜施恩以安之。`},
+ {id:"weakNbr",pri:3,cond:(c,s)=>neighbors(c).some(n=>hostile(n,c)&&n.troops<c.troops*0.6),
+   text:c=>`${nameOf(weakNbrOf(c))}空虛，兵不滿${fmt(weakNbrOf(c).troops)}，此奇襲之機也。`},
+ {id:"rich",pri:4,cond:(c,f)=>f.gold>200,text:()=>"府庫充盈，宜廣募兵、厚賞將士，以圖大業。"},
+ {id:"idle",pri:9,cond:()=>true,text:c=>`${c.name}四境無事，宜勸農積穀、練兵養士，以俟天時。`}
+];
+
+// 武將表：[id,名,fac,city,lead,str,int,pol,cha,loy,aff,age,fame,trait,portrait?]
+const G_RAW = [
+// —— 董卓軍 ——
+["g_dongzhuo","董卓","dong","luoyang",74,82,50,45,30,100,85,52,42,"cruel",{hat:"dark_crown",beard:"bushy",weapon:"axe",skin:"#c98f6a"}],
+["g_lvbu","呂布","dong","luoyang",88,100,36,22,70,40,80,29,80,"treacherous",{hat:"phoenix_crown",beard:"none",weapon:"halberd",hair:"#1a1a20"}],
+["g_liru","李儒","dong","luoyang",40,30,90,80,50,100,88,40,60,"cunning"],
+["g_huaxiong","華雄","dong","luoyang",70,86,40,30,42,72,82,31,55,"reckless"],
+["g_lijue","李傕","dong","luoyang",72,80,58,40,35,90,84,38,62,"cruel"],
+["g_guosi","郭汜","dong","luoyang",68,78,50,34,30,88,84,36,58,"reckless"],
+["g_zhangji","張濟","dong","luoyang",66,72,52,40,44,80,83,40,50,"steady"],
+["g_fanhou","樊稠","dong","luoyang",64,74,40,30,38,78,83,37,48,"brave"],
+["g_niufu","牛輔","dong","luoyang",60,70,44,36,40,85,84,42,44,"steady"],
+["g_xurong","徐榮","dong","luoyang",78,76,62,48,50,84,70,40,66,"brave"],
+["g_jiaxu","賈詡","dong","luoyang",30,26,96,86,60,70,88,45,78,"cunning"],
+["g_wangyun","王允","dong","luoyang",30,20,82,78,70,60,82,55,60,"benevolent"],
+["g_lisu","李肅","dong","changan",50,60,60,52,56,62,82,38,40,"treacherous"],
+["g_dongmin","董旻","dong","changan",52,62,40,36,30,95,84,40,38,"reckless"],
+["g_huzhen","胡軫","dong","changan",58,66,44,38,40,76,82,42,42,"steady"],
+["g_duanwei","段煨","dong","changan",60,64,50,46,48,78,80,44,44,"steady"],
+// —— 袁紹軍 ——
+["g_yuanshao","袁紹","shao","ye",72,66,70,74,85,100,30,36,78,"noble",{hat:"noble_crown",beard:"goatee"}],
+["g_yanliang","顏良","shao","ye",74,90,34,28,50,74,32,33,52,"reckless"],
+["g_wenchou","文醜","shao","ye",72,89,33,25,48,70,33,34,50,"reckless"],
+["g_zhanghe","張郃","shao","ye",88,86,72,60,66,80,34,30,68,"steady"],
+["g_gaolan","高覽","shao","ye",78,80,56,50,54,78,35,32,52,"steady"],
+["g_chunyuqiong","淳于瓊","shao","ye",62,70,40,36,48,70,32,40,42,"reckless"],
+["g_tianfeng","田豐","shao","ye",34,26,93,84,50,85,30,44,74,"proud"],
+["g_jushou","沮授","shao","ye",40,30,90,82,56,88,31,42,72,"steady"],
+["g_shenpei","審配","shao","ye",52,48,72,70,50,92,32,45,58,"proud"],
+["g_fengji","逢紀","shao","ye",46,40,74,66,48,84,33,44,52,"cunning"],
+["g_guotu","郭圖","shao","ye",44,40,72,64,50,80,34,46,50,"cunning"],
+["g_xuyou","許攸","shao","ye",42,38,78,60,50,50,35,48,54,"cunning"],
+["g_xunchen","荀諶","shao","ye",34,28,80,72,54,82,36,40,50,"wise"],
+["g_yuantan","袁譚","shao","ye",66,72,54,50,58,90,35,26,54,"brave"],
+["g_gaogan","高幹","shao","jinyang",64,68,56,58,56,88,36,32,48,"steady"],
+["g_jiangqi","蔣奇","shao","jinyang",66,74,48,42,48,76,34,36,44,"brave"],
+["g_luxiang","呂翔","shao","jinyang",58,66,40,38,44,70,35,34,34,"steady"],
+["g_lukuang","呂曠","shao","jinyang",58,66,40,38,44,68,36,34,34,"steady"],
+// —— 曹操軍 ——
+["g_caocao","曹操","wei","chenliu",92,72,91,88,88,100,25,34,72,"cunning",{hat:"crest_dark",beard:"goatee"}],
+["g_xiahoudun","夏侯惇","wei","chenliu",85,88,62,56,68,100,24,33,62,"brave",{patch:true,hat:"iron_helm"}],
+["g_xiahouyuan","夏侯淵","wei","chenliu",84,85,64,50,64,100,24,32,60,"brave",{hat:"iron_helm",weapon:"bow"}],
+["g_caoren","曹仁","wei","chenliu",86,82,66,62,62,100,24,36,64,"steady"],
+["g_caohong","曹洪","wei","chenliu",70,76,50,46,50,96,24,36,52,"brave"],
+["g_yuejin","樂進","wei","chenliu",80,84,58,50,56,92,25,38,60,"brave"],
+["g_lidian","李典","wei","chenliu",78,76,68,62,62,90,25,34,56,"steady"],
+["g_xunyu","荀彧","wei","chenliu",42,28,94,92,80,100,26,38,64,"wise",{hat:"scholar_cap",beard:"long"}],
+["g_guojia","郭嘉","wei","chenliu",40,26,96,70,74,100,27,26,50,"wise",{hat:"scholar_cap",beard:"none"}],
+["g_chengyu","程昱","wei","chenliu",50,42,88,80,60,96,26,42,62,"cunning"],
+["g_yujin","于禁","wei","chenliu",82,80,62,58,52,92,25,40,58,"steady"],
+["g_dianwei","典韋","wei","chenliu",72,94,30,20,44,98,23,28,58,"brave",{hat:"none",beard:"bushy",weapon:"halberd"}],
+["g_xuchu","許褚","wei","chenliu",70,95,32,22,46,96,22,30,58,"reckless",{hat:"none",beard:"bushy",weapon:"hammer"}],
+["g_caochun","曹純","wei","chenliu",74,78,58,54,56,94,24,34,52,"steady"],
+["g_weizi","衛茲","wei","chenliu",66,64,58,60,58,78,24,40,46,"steady"],
+["g_baoxin","鮑信","wei","puyang",68,70,58,60,62,90,26,36,52,"brave"],
+["g_baotao","鮑韜","wei","puyang",60,62,50,48,50,84,26,30,38,"steady"],
+["g_caoanmin","曹安民","wei","puyang",52,54,46,44,46,90,24,22,30,"steady"],
+["g_qinshao","秦邵","wei","puyang",48,52,44,42,44,86,25,28,28,"steady"],
+["g_zaozhi","棗祗","wei","xuchang",36,30,72,84,60,94,26,44,56,"steady"],
+["g_renjun","任峻","wei","xuchang",44,50,64,78,58,92,26,42,52,"steady"],
+["g_maojie","毛玠","wei","xuchang",38,32,70,80,56,90,27,40,50,"proud"],
+["g_hanhao","韓浩","wei","xuchang",56,62,60,58,50,88,26,38,44,"steady"],
+// —— 劉備軍 ——
+["g_liubei","劉備","liu","pingyuan",76,73,78,80,95,100,60,28,58,"benevolent",{hat:"cloth_white",beard:"none"}],
+["g_guanyu","關羽","liu","pingyuan",90,97,75,62,88,100,58,27,66,"proud",{skin:"#d96a5a",beard:"long",hat:"green_cap",weapon:"halberd"}],
+["g_zhangfei","張飛","liu","pingyuan",82,96,42,30,60,100,62,24,60,"reckless",{hat:"none",beard:"bushy",weapon:"serpent_spear"}],
+["g_jianyong","簡雍","liu","pingyuan",34,30,70,64,70,96,58,32,46,"wise"],
+["g_sunqian","孫乾","liu","pingyuan",32,28,68,66,66,94,58,34,44,"steady"],
+["g_mizhu","糜竺","liu","pingyuan",30,24,64,72,70,96,59,38,48,"steady"],
+["g_tianyu","田豫","liu","pingyuan",74,70,70,64,60,70,56,24,54,"steady"],
+["g_qianzhao","牽招","liu","pingyuan",72,70,64,62,58,72,56,26,50,"steady"],
+// —— 孫堅軍 ——
+["g_sunjan","孫堅","sun","shouchun",84,88,70,62,76,100,48,34,70,"brave"],
+["g_chengpu","程普","sun","shouchun",80,78,66,62,64,96,48,40,62,"steady"],
+["g_huanggai","黃蓋","sun","shouchun",78,76,64,58,62,96,48,38,60,"brave"],
+["g_handang","韓當","sun","shouchun",76,78,60,54,58,94,48,36,58,"steady"],
+["g_zumao","祖茂","sun","shouchun",68,70,50,44,50,92,48,34,44,"brave"],
+["g_sunce","孫策","sun","shouchun",88,90,72,64,86,100,48,19,74,"brave"],
+["g_sunquan","孫權","sun","shouchun",70,64,82,78,86,100,48,19,70,"noble"],
+["g_sunjing","孫靜","sun","shouchun",62,64,58,56,58,90,48,38,46,"steady"],
+["g_wujing","吳景","sun","shouchun",62,66,54,52,52,88,48,36,44,"steady"],
+["g_zhuzhi","朱治","sun","shouchun",64,62,58,60,60,92,48,40,48,"steady"],
+// —— 劉表軍 ——
+["g_liubiao","劉表","biao","xiangyang",62,52,78,80,76,100,42,48,62,"noble"],
+["g_caimao","蔡瑁","biao","xiangyang",64,60,58,66,56,90,42,42,54,"cunning"],
+["g_kuailiang","蒯良","biao","xiangyang",36,30,88,84,70,94,42,44,64,"wise"],
+["g_kuaiyue","蒯越","biao","xiangyang",40,38,86,80,66,92,42,40,60,"wise"],
+["g_huangzu","黃祖","biao","xiangyang",66,70,46,42,40,82,44,44,50,"steady"],
+["g_wenpin","文聘","biao","xiangyang",82,80,64,58,58,88,44,38,62,"steady"],
+["g_wangwei","王威","biao","xiangyang",62,66,50,48,48,84,44,36,44,"steady"],
+["g_zhangyun","張允","biao","xiangyang",58,64,50,52,46,86,43,38,42,"cunning"],
+["g_lougui","婁圭","biao","wan",40,36,78,66,52,70,44,40,50,"cunning"],
+["g_hansong","韓嵩","biao","wan",34,28,74,72,56,80,42,44,46,"steady"],
+["g_fuxun","傅巽","biao","wan",34,26,72,70,54,82,43,42,44,"cunning"],
+["g_dengyi","鄧義","biao","wan",40,38,66,64,50,78,43,40,38,"steady"],
+// —— 陶謙軍 ——
+["g_taoqian","陶謙","tao","xiapi",58,56,64,68,62,100,40,52,40,"steady"],
+["g_caobao","曹豹","tao","xiapi",54,60,42,38,36,70,40,38,30,"reckless"],
+["g_chendeng","陳登","tao","xiapi",50,46,82,76,68,78,46,34,58,"cunning"],
+["g_zangba","臧霸","tao","xiapi",80,84,58,52,58,76,40,32,60,"brave"],
+["g_sunguan","孫觀","tao","xiapi",70,74,52,48,50,74,40,34,48,"brave"],
+["g_wudun","吳敦","tao","xiapi",68,72,48,44,46,72,40,33,44,"steady"],
+["g_yinli","尹禮","tao","xiapi",64,70,44,40,44,70,40,32,42,"brave"],
+["g_zairong","笮融","tao","xiapi",44,48,40,36,40,40,40,34,26,"cruel"],
+// —— 公孫瓚軍 ——
+["g_gongsunzan","公孫瓚","gongsun","ji",84,82,60,52,66,100,30,45,72,"brave",{hat:"iron_helm",beard:"goatee",weapon:"spear"}],
+["g_gongsunyue","公孫越","gongsun","ji",70,72,50,46,52,96,31,38,50,"steady"],
+["g_yangang","嚴綱","gongsun","beiping",72,76,48,42,48,92,31,36,48,"brave"],
+["g_shanjing","單經","gongsun","xiangping",62,64,46,44,46,88,32,40,42,"steady"],
+["g_tiankai","田楷","gongsun","beiping",68,66,52,50,54,90,32,42,46,"steady"],
+// —— 袁紹旁系 ——
+["g_hanmeng","韓猛","shao","nanpi",70,74,44,40,46,84,33,38,46,"brave"],
+// —— 袁術軍 ——
+["g_yuanshu","袁術","yuan","runan",62,58,66,64,72,100,20,45,70,"noble",{hat:"noble_crown",beard:"goatee"}],
+["g_jiling","紀靈","yuan","qiao",74,80,50,44,50,92,20,42,56,"brave",{weapon:"halberd"}],
+["g_zhangxun","張勳","yuan","lujiang",66,68,54,52,50,90,21,44,50,"steady"],
+["g_qiaorui","橋蕤","yuan","shouchun",64,66,50,48,48,88,22,42,46,"steady"],
+["g_yanxiang","閻象","yuan","runan",40,36,72,70,56,86,22,46,44,"wise"],
+// —— 馬騰軍 ——
+["g_mateng","馬騰","mateng","wuwei",78,84,58,54,70,100,30,48,70,"brave",{hat:"iron_helm",beard:"long",weapon:"spear"}],
+["g_hansui","韓遂","mateng","tianshui",76,78,64,58,60,80,31,50,66,"cunning"],
+["g_pangde","龐德","mateng","anding",84,90,60,50,56,94,32,36,62,"brave",{hat:"iron_helm"}],
+["g_madai","馬岱","mateng","tianshui",74,78,58,52,52,96,33,30,52,"steady"],
+["g_maxiu","馬休","mateng","wuwei",62,66,48,46,50,92,32,28,40,"steady"],
+// —— 劉焉／劉璋軍 ——
+["g_liuyan","劉焉","liuyan","chengdu",66,60,72,74,72,100,40,52,56,"noble"],
+["g_liuzhang","劉璋","liuyan","chengdu",48,44,54,58,58,95,41,48,40,"steady"],
+["g_zhangren","張任","liuyan","jiangzhou",80,82,66,58,56,92,42,38,58,"brave",{weapon:"spear"}],
+["g_yanyan","嚴顏","liuyan","yongan",78,84,58,50,56,88,42,48,60,"brave",{hat:"iron_helm",beard:"long"}],
+["g_wuyi","吳懿","liuyan","zitong",70,68,56,60,54,90,43,44,50,"steady"],
+["g_huangquan","黃權","liuyan","zitong",60,52,76,74,58,86,43,46,48,"wise"],
+// —— 張魯軍 ——
+["g_zhanglu","張魯","zhanglu","hanzhong",60,54,70,70,66,100,40,44,56,"noble"],
+["g_yanpu","閻圃","zhanglu","hanzhong",40,34,80,78,60,92,42,46,50,"wise"],
+// —— 孔融軍 ——
+["g_kongrong","孔融","kongrong","beihai",44,38,80,78,86,100,38,58,60,"noble",{hat:"scholar_cap",beard:"long"}],
+["g_wuanguo","武安國","kongrong","linzi",70,74,40,38,46,80,39,34,44,"brave"],
+["g_wangxiu","王修","kongrong","beihai",34,30,72,76,60,90,40,46,44,"benevolent"],
+// —— 劉繇軍 ——
+["g_liuyao","劉繇","liuyao","jianye",62,56,62,64,64,100,39,44,50,"steady"],
+["g_yanbaihu","嚴白虎","liuyao","wu",68,72,40,36,44,60,40,42,40,"reckless"],
+["g_wanglang","王朗","liuyao","kuaiji",40,36,76,72,66,70,41,52,50,"wise"],
+["g_zhangying","張英","liuyao","chaisang",60,62,46,44,46,86,40,42,42,"steady"],
+// —— 荊南四郡 ——
+["g_hanxuan","韓玄","biao","changsha",56,58,48,50,44,80,44,44,40,"cruel"],
+["g_jinxuan","金旋","biao","wuling",56,62,44,46,44,76,44,42,38,"steady"],
+["g_liudu","劉度","biao","lingling",50,52,46,52,50,78,45,42,36,"steady"],
+["g_zhaofan","趙範","biao","guiyang",52,56,42,44,42,70,45,40,34,"treacherous"],
+// —— 在野 ——
+["g_zhaoyun","趙雲","","jinyang",86,96,76,60,72,0,55,28,66,"brave",{hat:"silver_helm",beard:"none",weapon:"spear"}],
+["g_zhugeliang","諸葛亮","","xiangyang",62,38,100,92,84,0,62,27,60,"wise",{hat:"scholar_cap",beard:"goatee",weapon:"fan"}],
+["g_pangtong","龐統","","xiangyang",56,40,97,76,68,0,61,27,52,"wise",{hat:"scholar_cap",beard:"bushy"}],
+["g_xushu","徐庶","","xiangyang",60,50,88,72,70,0,58,30,48,"wise",{weapon:"sword"}],
+["g_shitao","石韜","","xiangyang",36,30,72,64,56,0,60,40,32,"wise"],
+["g_mengjian","孟建","","xiangyang",38,32,70,66,58,0,60,42,32,"steady"],
+["g_simayi","司馬懿","","luoyang",60,44,98,90,60,0,40,32,52,"cunning",{hat:"dark_crown",beard:"goatee"}],
+["g_huangzhong","黃忠","biao","xiangyang",84,92,66,56,60,0,55,34,64,"brave",{hat:"iron_helm",beard:"long",weapon:"bow",hair:"#8a8178"}],
+["g_ganning","甘寧","","shouchun",82,90,52,44,58,0,68,47,56,"reckless"],
+["g_weiyan","魏延","","xiangyang",82,86,60,48,52,0,50,30,54,"proud"],
+["g_zhouyu","周瑜","","shouchun",88,72,94,80,92,0,48,25,66,"elegant",{hat:"silver_helm",beard:"none",weapon:"sword"}],
+["g_lusu","魯肅","","shouchun",58,48,88,86,78,0,44,34,60,"wise"],
+["g_zhangzhao","張昭","","shouchun",32,26,84,88,72,0,42,36,56,"proud"],
+["g_yufan","虞翻","","shouchun",30,26,80,76,60,0,45,40,46,"proud"],
+["g_taishici","太史慈","sun","shouchun",80,88,60,52,72,0,45,29,56,"brave",{hat:"iron_helm",beard:"short",weapon:"bow"}],
+["g_chengong","陳宮","","puyang",46,40,86,74,64,0,70,38,54,"cunning"],
+["g_gaoshun","高順","","luoyang",80,82,66,56,50,0,80,32,60,"steady"],
+["g_zhangliao","張遼","","luoyang",92,88,78,58,66,0,80,34,66,"steady",{hat:"iron_helm",weapon:"halberd"}]
+];
+
+// 由精簡資料展開為完整武將物件
+const GENERALS = G_RAW.map((r,i)=>{
+  const [id,name,fac,city,lead,str,int,pol,cha,loy,aff,age,fame,trait,por] = r;
+  const g = {id,name,faction:fac,city,loyalty:loy,affinity:aff,age,fame,trait,
+             lead,str,int,pol,cha, hp:100, gender:"m", items:[], injured:0, isLord:false,
+             governor:false, advisor:false};
+  Object.assign(g, portraitDefaults(g, por||{}));
+  return g;
+});
+
+function portraitDefaults(g, ov){
+  const h = hashStr(g.id);
+  const skins = ["#f2d3b3","#e9c39b","#dfb288","#cfa07a"];
+  let hat, weapon;
+  if (g.int>=80) { hat="scholar_cap"; weapon="fan"; }
+  else if (g.str>=88) { hat="iron_helm"; weapon = g.id==="g_guanyu"?"halberd":"spear"; }
+  else if (g.str>=70) { hat="headband"; weapon="sword"; }
+  else { hat="cloth_cap"; weapon="sword"; }
+  if (g.trait==="cruel"||g.trait==="treacherous") { hat="dark_crown"; }
+  return {
+    skin: skins[h%4], hair: (h>>2)%3===0 ? "#3a2a1e" : "#1d1a17",
+    hat, beard: g.age>=45 ? "long" : g.age>=30 ? "goatee" : "none",
+    patch:false, weapon, ...ov
+  };
+}
+
+/* ---------- 武將列傳 ---------- */
+const BIOS = {
+ // 董卓軍
+ g_dongzhuo:"隴西臨洮人，以六郡良家子從軍，涼州平亂起家。靈帝崩後率兵入洛陽，廢少帝、立獻帝，焚城西遷長安，終為呂布所殺。",
+ g_lvbu:"五原九原人，弓馬驍勇，號「飛將軍」。殺丁原、誅董卓，轉戰中原，濮陽、下邳屢敗於曹操，終縊於白門樓。",
+ g_liru:"董卓女婿，為其謀主，勸行廢立、遷都長安。卓死後下落不明。",
+ g_huaxiong:"董卓帳下都督，汜水關前斬將搴旗，演義中為關羽溫酒所斬。",
+ g_lijue:"董卓部將，與郭汜等攻陷長安，挾持獻帝、把持朝政。後為段煨所破，夷三族。",
+ g_guosi:"董卓部將，與李傕同亂關中，互攻劫帝，終為部曲所殺。",
+ g_zhangji:"董卓部將，屯弘農。後南陽就食，攻穰城中流矢而死，侄張繡領其眾。",
+ g_fanhou:"董卓部將，與李傕、郭汜共亂長安，後為李傕所殺。",
+ g_niufu:"董卓女婿，屯陝。卓死後軍潰，為親信所殺。",
+ g_xurong:"董卓麾下驍將，汴水之戰大破曹操，後於新豐戰死。",
+ g_jiaxu:"武威姑臧人，董卓舊部。勸李傕反攻長安，後事張繡、歸曹操，算無遺策，官至太尉。",
+ g_wangyun:"太原祁人，與呂布合謀誅董卓。後不肯赦涼州舊部，為李傕所害。",
+ g_lisu:"董卓部將，受呂布之誘說降丁原並殺之，後為呂布所殺。",
+ g_dongmin:"董卓之弟，官左將軍。卓死後為皇甫嵩所斬。",
+ g_huzhen:"董卓部將，與呂布共守關中，曾為孫堅所敗。",
+ g_duanwei:"武威人，董卓舊部，屯華陰。後迎獻帝東歸，討李傕有功。",
+ // 袁紹軍
+ g_yuanshao:"汝南汝陽人，四世三公之後。誅宦官、討董卓，據冀州併河北四州，官渡敗於曹操，病卒。",
+ g_yanliang:"袁紹名將，與文醜並稱，白馬之役為關羽所斬。",
+ g_wenchou:"袁紹名將，延津之戰中伏，死於亂軍。",
+ g_zhanghe:"河間鄚人，袁紹麾下，官渡降曹。後為魏名將，街亭破馬謖。",
+ g_gaolan:"袁紹將，官渡時與張郃同降曹操。",
+ g_chunyuqiong:"袁紹將，守烏巢糧屯，為曹操夜襲所擒。",
+ g_tianfeng:"鉅鹿人，袁紹謀主。諫阻南征下獄，紹敗後被殺。",
+ g_jushou:"廣平人，袁紹監軍。屢諫不聽，官渡被俘，不屈而死。",
+ g_shenpei:"魏郡人，袁紹謀臣。鄴城陷落被擒，罵敵而死。",
+ g_fengji:"袁紹謀臣，與審配共輔袁尚，後為袁譚所殺。",
+ g_guotu:"潁川人，袁紹謀臣，讒沮授、害田豐，後為曹操所殺。",
+ g_xuyou:"南陽人，袁紹謀士。官渡夜奔曹操，獻燒烏巢之計。",
+ g_xunchen:"潁川荀氏，說韓馥讓冀州於袁紹。",
+ g_yuantan:"袁紹長子，與弟袁尚相攻，為曹操所破，死於南皮。",
+ g_gaogan:"袁紹外甥，領并州。紹死後降而復叛，於上黨為操軍所破。",
+ g_jiangqi:"袁紹將，烏巢援軍，為曹操伏兵所破。",
+ g_luxiang:"袁紹同族將領，後降曹操。",
+ g_lukuang:"袁紹同族將領，後降曹操。",
+ g_hanmeng:"袁紹部將，屯南皮，官渡時押運糧草。",
+ // 曹操軍
+ g_caocao:"沛國譙人，宦官曹騰之後。起兵討董，迎獻帝都許，挾天子以令諸侯；官渡破袁紹，統一北方，位至丞相、魏王。",
+ g_xiahoudun:"沛國譙人，曹操族弟，隨操起兵。征呂布失一目，以忠勇稱。",
+ g_xiahouyuan:"曹操族弟，用兵神速，平關右、守漢中，定軍山為黃忠所斬。",
+ g_caoren:"曹操從弟，善守。江陵拒周瑜、樊城抗關羽，官至大將軍。",
+ g_caohong:"曹操從弟，滎陽讓馬救操。家富而吝。",
+ g_yuejin:"陽平衛國人，以驍果著稱，每戰先登，與張遼、于禁並為名將。",
+ g_lidian:"山陽鉅野人，儒雅好學，與張遼共守合肥，破孫權。",
+ g_xunyu:"潁川潁陰人，曹操首席謀臣，定迎帝都許之策。後因諫稱魏公而見疏，憂卒。",
+ g_guojia:"潁川陽翟人，曹操奇佐。算孫策之死、定遼東之策，年三十八卒。",
+ g_chengyu:"東郡東阿人，膽識過人。守三城拒呂布，官至衛尉。",
+ g_yujin:"泰山鉅平人，持軍嚴整。襄樊之役為水所困而降關羽，晚節不終。",
+ g_dianwei:"陳留己吾人，形貌魁梧，雙戟護操。宛城之變力戰而死。",
+ g_xuchu:"譙國人，力能拽牛，號「虎癡」，宿衛曹操左右。",
+ g_caochun:"曹操族弟，統虎豹騎，長坂追劉備。",
+ g_weizi:"陳留孝廉，散家財助曹操起兵，滎陽戰死。",
+ g_baoxin:"泰山人，濟北相。迎操領兗州，討黃巾戰死。",
+ g_baotao:"鮑信之弟，隨兄征戰，早歿。",
+ g_caoanmin:"曹操之侄，宛城之變與曹昂同死。",
+ g_qinshao:"曹操起兵時部曲，史載簡略。",
+ g_zaozhi:"潁川人，議行屯田，曹操從之，軍國之費得以充足。",
+ g_renjun:"河南中牟人，典農中郎將，主持屯田、轉漕。",
+ g_maojie:"陳留平丘人，典選舉，清正不阿，倡「奉天子以令不臣」。",
+ g_hanhao:"沛國人，以忠勇執法聞，曾止劫持人質之事。",
+ // 劉備軍
+ g_liubei:"涿郡涿縣人，中山靖王之後。織席販履而起，三顧諸葛、取荊益，終建蜀漢。",
+ g_guanyu:"河東解人，與劉備恩若兄弟。斬顏良、鎮荊州，水淹七軍威震華夏，後失荊州被擒，不屈而死。",
+ g_zhangfei:"涿郡人，萬人敵。長坂據水斷橋，後為部將所害。",
+ g_jianyong:"涿郡人，劉備同鄉，長於辭令，說劉璋而降。",
+ g_sunqian:"北海人，劉備幕僚，往來使命。",
+ g_mizhu:"東海朐人，家資巨萬，迎劉備於徐州，後為安漢將軍。",
+ g_tianyu:"漁陽雍奴人，先事劉備，後歸曹操，鎮邊有功。",
+ g_qianzhao:"安平人，與劉備有舊，後事曹魏，招撫烏丸。",
+ // 孫堅軍
+ g_sunjan:"吳郡富春人，孫武之後。討黃巾、破董卓、斬華雄，襄陽之戰中伏而死。",
+ g_chengpu:"右北平土垠人，江東老將，歷事三世，赤壁為左右督之一。",
+ g_huanggai:"零陵泉陵人，赤壁獻苦肉計，火攻曹操。",
+ g_handang:"遼西令支人，江東宿將，隨孫氏三代征戰。",
+ g_zumao:"孫堅部將，峴山之戰戴堅赤幘誘敵。",
+ g_sunce:"孫堅長子，年十七領父眾，平定江東，號「小霸王」，為刺客所傷而卒。",
+ g_sunquan:"孫堅次子，繼兄業。赤壁抗曹，後稱帝建吳。",
+ g_sunjing:"孫堅族弟，守吳會，定山越。",
+ g_wujing:"孫堅妻舅，丹陽太守。",
+ g_zhuzhi:"丹陽故鄣人，孫氏老臣，佐定江東。",
+ // 劉表軍
+ g_liubiao:"山陽高平人，八俊之一。單騎入荊州，平亂據八郡，坐觀成敗，後病卒。",
+ g_caimao:"襄陽蔡氏，劉表妻族，掌荊州水軍。降曹後為操行反間。",
+ g_kuailiang:"襄陽中廬人，劉表謀主，定荊州之策。",
+ g_kuaiyue:"蒯良之弟，勸劉表誅宗賊、平江南。",
+ g_huangzu:"劉表將，守江夏，射殺孫堅，後為孫權所破。",
+ g_wenpin:"南陽宛人，劉表大將。降曹後鎮江夏數十年。",
+ g_wangwei:"劉表牙將，曾勸劉琮襲曹操。",
+ g_zhangyun:"劉表外甥，典水軍，與蔡瑁同降曹。",
+ g_lougui:"南陽人，劉表客將，後歸曹操。",
+ g_hansong:"義陽人，劉表從事，使許都而歸心朝廷。",
+ g_fuxun:"劉表幕僚，勸劉琮降曹。",
+ g_dengyi:"劉表屬吏，史載簡略。",
+ // 陶謙軍
+ g_taoqian:"丹陽人，徐州牧。仁厚而疏於治，曹操報父仇屠徐州，憂懼而卒。",
+ g_caobao:"陶謙舊部，與劉備不睦，引呂布入下邳。",
+ g_chendeng:"下邳淮浦人，陳球之孫。先佐陶謙，後歸曹操，守廣陵。",
+ g_zangba:"泰山華人，聚眾青徐。後歸曹操，鎮青州。",
+ g_sunguan:"泰山人，臧霸同黨。",
+ g_wudun:"泰山人，臧霸部將。",
+ g_yinli:"泰山人，臧霸部將。",
+ g_zairong:"丹陽人，好佛事而殘暴，劫掠廣陵。",
+ // 在野
+ g_zhaoyun:"常山真定人，先從公孫瓚，後歸劉備。長坂救主、漢水空營，一身是膽。",
+ g_zhugeliang:"琅琊陽都人，躬耕南陽，三顧而出。隆中對定三分，六出祁山，星落五丈原。",
+ g_pangtong:"襄陽人，號鳳雛。獻連環計，落鳳坡中箭而死。",
+ g_xushu:"潁川人，先事劉備，因母被執而歸曹，終身不為曹設一謀。",
+ g_shitao:"潁川人，與徐庶同遊，後仕魏。",
+ g_mengjian:"汝南人，諸葛亮之友，後仕魏為涼州刺史。",
+ g_simayi:"河內溫人，魏之重臣。拒諸葛亮於渭南，後發動政變，專魏朝政。",
+ g_huangzhong:"南陽人，老當益壯。定軍山斬夏侯淵。",
+ g_ganning:"巴郡臨江人，錦帆賊出身。投孫權，百騎劫魏營。",
+ g_weiyan:"義陽人，隨劉備入蜀，守漢中。獻子午谷奇謀而未用。",
+ g_zhouyu:"廬江舒人，江東大都督。赤壁火攻破曹，年三十六而卒。",
+ g_lusu:"臨淮東城人，倡孫劉聯盟，接周瑜鎮荊州。",
+ g_zhangzhao:"彭城人，孫權之師。赤壁主降，長於內政。",
+ g_yufan:"會稽餘姚人，博學善易，性剛直。",
+ g_taishici:"東萊黃縣人，猿臂善射。與孫策相交，鎮守南方。",
+ g_chengong:"東郡人，先隨曹操，後輔呂布。白門樓不屈而死。",
+ g_gaoshun:"呂布麾下，所部陷陣營攻無不破，隨布同死。",
+ g_zhangliao:"雁門馬邑人，呂布舊部。後為魏名將，逍遙津八百破十萬。",
+ // 公孫瓚軍
+ g_gongsunzan:"遼西令支人，白馬義從縱橫幽燕。界橋敗於袁紹，築易京自守，終自焚。",
+ g_gongsunyue:"公孫瓚從弟，助袁術攻袁紹，中流矢而死。",
+ g_yangang:"公孫瓚麾下，白馬義從校尉，界橋力戰而死。",
+ g_shanjing:"公孫瓚部將，守襄平，經略遼東。",
+ g_tiankai:"公孫瓚部將，青州刺史，與劉備共援陶謙。",
+ // 袁術軍
+ g_yuanshu:"汝南人，袁紹從弟。僭號稱帝於壽春，眾叛親離，嘔血而死。",
+ g_jiling:"袁術大將，使三尖兩刃刀，與關羽戰三十合不分勝負。",
+ g_zhangxun:"袁術將，統大軍攻徐州，後降曹操。",
+ g_qiaorui:"袁術將，蘄陽之戰為曹操所斬。",
+ g_yanxiang:"袁術幕僚，諫阻稱帝而不聽。",
+ // 馬騰軍
+ g_mateng:"扶風茂陵人，馬援之後。涼州起兵，後入朝為衛尉，為曹操所誅。",
+ g_hansui:"金城人，涼州軍閥。與馬騰相攻，後為夏侯淵所破。",
+ g_pangde:"南安狟道人，馬超舊部。後歸曹操，樊城抬棺戰關羽，不屈而死。",
+ g_madai:"馬騰之侄，隨馬超入蜀，後斬魏延。",
+ g_maxiu:"馬騰之子，隨父入朝，為操所害。",
+ // 劉焉軍
+ g_liuyan:"江夏竟陵人，益州牧。以米賊斷道自守，割據西川。",
+ g_liuzhang:"劉焉之子，闇弱多疑。迎劉備入蜀而失基業。",
+ g_zhangren:"蜀郡人，劉璋大將。落鳳坡射殺龐統，後不屈而死。",
+ g_yanyan:"巴郡人，劉璋守將。張飛義釋，後為蜀軍先登。",
+ g_wuyi:"陳留人，劉璋中郎將。降劉備，其妹為後主皇后。",
+ g_huangquan:"閬中人，劉璋主簿。諫迎劉備不聽；後降魏不歸。",
+ // 張魯軍
+ g_zhanglu:"沛國豐人，五斗米道首領。據漢中三十年，降曹後封閬中侯。",
+ g_yanpu:"張魯謀主，勸魯降曹。",
+ // 孔融軍
+ g_kongrong:"魯國人，孔子之後。北海相，四歲讓梨，好賓客、尚清議，後為曹操所殺。",
+ g_wuanguo:"孔融部將，使鐵錘與呂布戰，手腕被砍斷。",
+ g_wangxiu:"北海人，孔融屬吏，冒死收葬融屍。",
+ // 劉繇軍
+ g_liuyao:"東萊牟平人，漢室宗親。揚州刺史，為孫策所逐。",
+ g_yanbaihu:"吳郡人，聚眾據吳，為孫策所破。",
+ g_wanglang:"東海郯人，會稽太守。為孫策所敗，後仕魏至司徒。",
+ g_zhangying:"劉繇部將，守牛渚，為孫策所破。",
+ // 荊南四郡
+ g_hanxuan:"長沙太守。赤壁後歸劉備，演義中因刑殺過當而失眾心。",
+ g_jinxuan:"武陵太守，劉備取荊南時兵敗（演義）。",
+ g_liudu:"零陵太守，降劉備。",
+ g_zhaofan:"桂陽太守，降後以嫂許趙雲，為雲所拒。"
+};
+GENERALS.forEach(g=>{ g.bio = BIOS[g.id] || ""; });
+
+/* =====================================================================
+   §2 CORE —— 隨機 / 工具 / 初始化 / 存檔
+   ===================================================================== */
+let S = null;                       // 全域遊戲狀態
+const UI = { scr:"title", tab:"domestic", modal:null, modalArg:null,
+             bmode:"idle", selUnit:null, target:null, duel:null, sub:null };
+
+function el(id){ return document.getElementById(id); }
+function hashStr(s){ let h=2166136261; for (let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619);} return h>>>0; }
+
+function rnd(){ // mulberry32，狀態存於 S.rng
+  S.rng = (S.rng + 0x6D2B79F5) | 0;
+  let t = S.rng;
+  t = Math.imul(t ^ (t >>> 15), t | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const rand=(a,b)=>a+rnd()*(b-a);
+const rint=(a,b)=>Math.floor(rand(a,b+1));
+const chance=p=>rnd()<p;
+const pick=a=>a[Math.floor(rnd()*a.length)];
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+function fmt(n){ // 千為單位 → 顯示
+  const v = n*1000;
+  if (Math.abs(v)>=10000) { const w=v/10000; return (Math.round(w*10)/10).toLocaleString()+"萬"; }
+  return Math.round(v).toLocaleString();
+}
+function pad2(n){ return n<10?"0"+n:""+n; }
+function dateStr(){ const c=S.clock; return `${c.y}年 ${pad2(c.m)}月`; }
+
+/* ---------- 資料存取 ---------- */
+const cityOf = id => S.cities[id];
+const genOf  = id => S.generals[id];
+const facOf  = id => S.factions[id];
+const nameOf = c => c ? (typeof c==="string"? (S.cities[c]?S.cities[c].name:S.generals[c]?S.generals[c].name:c) : c.name) : "—";
+function ownerOf(c){ return typeof c==="string"? S.cities[c].owner : c.owner; }
+function factionName(f){ return f? (S.factions[f]?S.factions[f].name:"在野") : "在野"; }
+function neighbors(c){ return (c.roads||[]).map(id=>S.cities[id]).filter(Boolean); }
+function hostile(a,b){ if(!a||!b) return false; if(a.owner===b.owner) return false;
+  const fa=S.factions[a.owner], fb=S.factions[b.owner];
+  if(!fa||!fb) return true;
+  return !(fa.ally && fa.ally[fb.id]); }
+function gensIn(cityId, faction){ return Object.values(S.generals).filter(g=>g.city===cityId && g.faction && (!faction||g.faction===faction)); }
+function capital(f){ const fa=S.factions[f]; return fa? S.cities[fa.cities[0]] : null; }
+function playerFac(){ return S.factions[S.playerFaction]; }
+function myCities(){ return Object.values(S.cities).filter(c=>c.owner===S.playerFaction); }
+function threatOf(c){ const list=neighbors(c).filter(n=>hostile(n,c)); if(!list.length) return null;
+  return list.sort((a,b)=>b.troops-a.troops)[0]; }
+function weakNbrOf(c){ const list=neighbors(c).filter(n=>hostile(n,c)); if(!list.length) return null;
+  return list.sort((a,b)=>a.troops-b.troops)[0]; }
+function advisorOf(f){ const fa=S.factions[f]; if(!fa||!fa.advisor) return null; return S.generals[fa.advisor]; }
+
+/* ---------- 初始化 ---------- */
+function initGame(scenId, facId){
+  const sc = SCENARIOS[scenId];
+  S = { v:1, ts:Date.now(), seed:(Date.now()%2147483000), rng:(Date.now()%2147483000),
+        scenario:scenId, playerFaction:facId, viewRole:"lord",
+        clock:{y:sc.year, m:sc.month, d:sc.day}, ap:0, cities:{}, generals:{}, factions:{},
+        items:{}, sel:null, log:[], flags:{}, turn:0, ally:{} };
+  // 城池
+  CITIES_RAW.forEach(r=>{
+    const [id,name,region,x,y,size,terrain,pop,agri,comm,water,order,troops,train,morale,gold,food,wall,gov,pref]=r;
+    S.cities[id] = { id,name,region,x,y,size,terrain,pop,agri,comm,water,order,troops,train,morale,
+      gold,food,wall,gate:Math.round(wall*0.85), owner:"", governor:gov, prefecture:pref,
+      roads:ROADS.filter(p=>p[0]===id||p[1]===id).map(p=>p[0]===id?p[1]:p[0]),
+      items:[], flags:{}, scouted:[] };
+  });
+  // 勢力
+  Object.entries(sc.factions).forEach(([fid,f])=>{
+    const cityIds = f.cities.filter(c=>S.cities[c]);
+    S.factions[fid] = { id:fid, name:f.name, color:f.color, fame:f.fame, lord:f.lord,
+      cities:cityIds.slice(), advisor:null, ally:{}, truce:{}, alive:true };
+    const share = Math.max(1, Math.round(f.gold/cityIds.length));
+    const fshare= Math.max(1, Math.round(f.food/cityIds.length));
+    cityIds.forEach(c=>{ S.cities[c].owner=fid; S.cities[c].gold+=share; S.cities[c].food+=fshare; });
+  });
+  // 武將
+  GENERALS.forEach(g=>{
+    const gg = JSON.parse(JSON.stringify(g));
+    if (gg.faction && !S.factions[gg.faction]) { gg.faction=""; gg.loyalty=0; }   // 該劇本無此勢力 → 在野
+    if (gg.faction) {
+      if (!S.cities[gg.city] || S.cities[gg.city].owner!==gg.faction) {
+        const cap = capital(gg.faction); gg.city = cap?cap.id:gg.city;
+      }
+    } else if (!S.cities[gg.city]) gg.city = "luoyang";
+    S.generals[gg.id] = gg;
+  });
+  // 劇本設定：已故／不在場武將、勢力額外歸屬
+  (sc.absent||[]).forEach(id=>{ delete S.generals[id]; });
+  Object.entries(sc.extra||{}).forEach(([fid,ids])=>{
+    if(!S.factions[fid]) return;
+    ids.forEach(id=>{ const g=S.generals[id]; if(!g) return;
+      g.faction=fid; g.loyalty=Math.max(g.loyalty,86); g.isLord=false;
+      const cap=capital(fid); if(cap) g.city=cap.id;
+    });
+  });
+  // 君主就位
+  Object.entries(S.factions).forEach(([fid,f])=>{
+    const lord = S.generals[f.lord];
+    if (lord){ lord.faction=fid; lord.loyalty=100; lord.isLord=true;
+      if (!S.cities[lord.city] || S.cities[lord.city].owner!==fid){ const cap=capital(fid); lord.city=cap.id; } }
+  });
+  // 補將：確保勢力每座城至少一名駐將（自屯將最多的城抽調統率最低者）
+  Object.values(S.factions).forEach(f=>{
+    f.cities.forEach(cid=>{
+      if (gensIn(cid,f.id).length) return;
+      let best=null;
+      Object.values(S.generals).forEach(g=>{
+        if (g.faction!==f.id || g.city===cid || g.isLord) return;
+        const cnt = gensIn(g.city,f.id).length;
+        if (cnt>1 && (!best || g.lead<best.lead)) best=g;
+      });
+      if (best) best.city=cid;
+    });
+  });
+  // 太守 / 軍師
+  Object.entries(S.factions).forEach(([fid,f])=>{
+    f.cities.forEach(cid=>{
+      const c=S.cities[cid];
+      const g=S.generals[c.governor];
+      if (!g || g.faction!==fid){
+        const cands = gensIn(cid, fid).sort((a,b)=>b.lead-a.lead);
+        c.governor = cands.length? cands[0].id : "";
+      }
+      if (c.governor) S.generals[c.governor].governor = true;
+    });
+    // 自動任命智力最高者為軍師（若 >=70）
+    const smart = gensIn(f.cities[0], fid).concat(f.cities.slice(1).flatMap(cid=>gensIn(cid,fid)))
+      .sort((a,b)=>b.int-a.int)[0];
+    if (smart && smart.int>=70){ f.advisor=smart.id; smart.advisor=true; }
+  });
+  ITEMS.forEach(it=>{ S.items[it.id]={...it, owner:null}; });
+  UI.scr="map"; UI.tab="domestic"; UI.modal=null;
+  S.sel = S.playerFaction? capital(S.playerFaction).id : "luoyang";
+  startMonth(true);
+  log(`${sc.name} · ${S.factions[facId].name} 起，${sc.year}年 正月`);
+  render();
+}
+
+/* ---------- 日誌 ---------- */
+function log(msg){ if(!S) return; S.log.unshift({t:dateStr(), m:msg}); if(S.log.length>80) S.log.pop(); }
+
+/* ---------- 存檔 ---------- */
+const SLOTS = ["sg3.slot1","sg3.slot2","sg3.slot3","sg3.slot4","sg3.slot5","sg3.auto"];
+function saveSlot(k){ if(!S) return; S.ts=Date.now();
+  try{ localStorage.setItem(k, JSON.stringify(S)); toast(k==="sg3.auto"?"已自動存檔":"已存檔"); }
+  catch(e){ toast("存檔失敗：容量不足"); } }
+function slotMeta(k){ try{ const o=JSON.parse(localStorage.getItem(k)); if(!o||o.v!==1) return null;
+  return {y:o.clock.y,m:o.clock.m, fac:o.factions[o.playerFaction]?o.factions[o.playerFaction].name:"?", cities:Object.values(o.cities).filter(c=>c.owner===o.playerFaction).length};
+} catch(e){ return null; } }
+function loadSlot(k){ const o=JSON.parse(localStorage.getItem(k)||"null");
+  if(!o||o.v!==1||!o.cities||!o.generals){ toast("存檔無效"); return; }
+  S=o; UI.scr="map"; UI.modal=null; UI.tab="domestic"; UI.bmode="idle";
+  render(); toast("已讀取存檔"); }
+function exportSave(){
+  if(!S) return;
+  const blob = new Blob([JSON.stringify(S)],{type:"application/json"});
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(blob);
+  a.download=`sg3-save-${S.scenario}-${S.clock.y}${pad2(S.clock.m)}.json`;
+  a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+}
+function importSave(file){
+  const r=new FileReader();
+  r.onload=()=>{ try{ const o=JSON.parse(r.result);
+    if(!o||o.v!==1||!o.cities||!o.generals) throw 0;
+    S=o; UI.scr="map"; UI.modal=null; render(); toast("已匯入存檔");
+  }catch(e){ toast("檔案格式不符"); } };
+  r.readAsText(file);
+}
+
+
+/* =====================================================================
+   §2b AUDIO —— WebAudio 合成音效（零外部檔案）
+   ===================================================================== */
+const AU = { on:true, ctx:null, master:null, ready:false, vol:0.5 };
+try{ AU.on = localStorage.getItem("sg3.snd")!=="0"; }catch(e){}
+function auCtx(){
+  if(!AU.ctx){
+    try{
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if(!AC) return null;
+      AU.ctx = new AC();
+      AU.master = AU.ctx.createGain();
+      AU.master.gain.value = AU.vol;
+      AU.master.connect(AU.ctx.destination);
+    }catch(e){ return null; }
+  }
+  if(AU.ctx.state==="suspended"){ try{ AU.ctx.resume(); }catch(e){} }
+  return AU.ctx;
+}
+function auTone(f0, dur, type, vol, when, f1){
+  if(!AU.on) return;
+  const c=auCtx(); if(!c) return;
+  const t0=c.currentTime+(when||0);
+  const o=c.createOscillator(), g=c.createGain();
+  o.type=type||"square"; o.frequency.setValueAtTime(f0, t0);
+  if(f1) o.frequency.exponentialRampToValueAtTime(Math.max(24,f1), t0+dur);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0015,vol||0.1), t0+0.014);
+  g.gain.exponentialRampToValueAtTime(0.0008, t0+dur);
+  o.connect(g); g.connect(AU.master);
+  o.start(t0); o.stop(t0+dur+0.03);
+}
+function auNoise(dur, vol, when, cutoff){
+  if(!AU.on) return;
+  const c=auCtx(); if(!c) return;
+  const n=Math.floor(c.sampleRate*dur);
+  const buf=c.createBuffer(1,n,c.sampleRate), ch=buf.getChannelData(0);
+  for(let i=0;i<n;i++){ ch[i]=(Math.random()*2-1)*(1-i/n); }
+  const src=c.createBufferSource(); src.buffer=buf;
+  const f=c.createBiquadFilter(); f.type="lowpass"; f.frequency.value=cutoff||1200;
+  const g=c.createGain(); g.gain.value=vol||0.14;
+  src.connect(f); f.connect(g); g.connect(AU.master);
+  src.start(c.currentTime+(when||0));
+}
+function sfx(kind){
+  if(!AU.on) return;
+  switch(kind){
+    case "tap":   auTone(760,0.04,"square",0.09); break;
+    case "ok":    auTone(660,0.07,"square",0.11); auTone(1040,0.09,"square",0.09,0.06); break;
+    case "deny":  auTone(240,0.09,"square",0.13,0,170); auTone(170,0.12,"square",0.11,0.08,120); break;
+    case "hit":   auNoise(0.10,0.20,0,900); auTone(190,0.10,"triangle",0.12,0,95); break;
+    case "slash": auTone(1500,0.10,"sawtooth",0.10,0,420); auNoise(0.09,0.12,0.02,2400); break;
+    case "boom":  auNoise(0.28,0.26,0,420); auTone(110,0.30,"sine",0.18,0,52); break;
+    case "fire":  auNoise(0.22,0.18,0,2600); auTone(520,0.18,"sawtooth",0.07,0,300); break;
+    case "arrow": auTone(1200,0.09,"triangle",0.09,0,520); break;
+    case "march": auTone(330,0.10,"triangle",0.11); auTone(392,0.10,"triangle",0.10,0.10); auTone(494,0.16,"triangle",0.10,0.20); break;
+    case "month": auTone(392,0.12,"square",0.10); auTone(523,0.12,"square",0.09,0.13); auTone(659,0.20,"square",0.09,0.26); break;
+    case "capture": [523,659,784,1046].forEach((f,i)=>auTone(f,0.16,"square",0.10,i*0.11)); break;
+    case "lose":  auTone(392,0.22,"sawtooth",0.12,0,320); auTone(262,0.34,"sawtooth",0.12,0.22,150); break;
+    case "win":   [523,659,784,1046,1318].forEach((f,i)=>auTone(f,0.18,"triangle",0.11,i*0.12)); break;
+    case "bell":  auTone(880,0.5,"sine",0.10,0,880); auTone(1320,0.4,"sine",0.05,0.01); break;
+    case "drink": auTone(300,0.12,"sine",0.10,0,420); break;
+  }
+}
+function toggleMute(){
+  AU.on=!AU.on;
+  try{ localStorage.setItem("sg3.snd", AU.on?"1":"0"); }catch(e){}
+  if(AU.on){ sfx("ok"); toast("音效已開"); } else { toast("音效已關"); }
+  if(S) render();
+}
+
+/* =====================================================================
+   §3 RENDER —— 頭像 / HUD / 共用元件
+   ===================================================================== */
+function facColor(f){ if(S&&S.factions&&S.factions[f]) return S.factions[f].color; return "#5c5c6e"; }
+
+function hatSVG(kind, color){
+  switch(kind){
+    case "crest_dark": return `<path d="M32,30 L50,12 L68,30 L68,36 L32,36 Z" fill="#2a2a3a" stroke="#e8c86a" stroke-width="1.5"/>
+      <rect x="30" y="34" width="40" height="6" fill="#e8c86a" opacity=".8"/>`;
+    case "phoenix_crown": return `<path d="M34,32 C30,10 40,14 44,26" stroke="#c9a23a" stroke-width="3" fill="none"/>
+      <path d="M66,32 C70,10 60,14 56,26" stroke="#c9a23a" stroke-width="3" fill="none"/>
+      <rect x="32" y="30" width="36" height="7" fill="#8a2a2a"/>`;
+    case "noble_crown": return `<path d="M30,34 L30,24 L50,18 L70,24 L70,34 Z" fill="#243b62" stroke="#c9a23a" stroke-width="2"/>`;
+    case "dark_crown": return `<path d="M34,32 L34,20 L50,14 L66,20 L66,32 Z" fill="#1c1c26" stroke="#7a7a8a" stroke-width="1.5"/>
+      <circle cx="50" cy="18" r="3" fill="#c9a23a"/>`;
+    case "iron_helm": return `<path d="M24,44 C24,24 76,24 76,44 L76,48 L24,48 Z" fill="#8a8f9c" stroke="#5a6070" stroke-width="1.5"/>
+      <path d="M50,24 L50,14" stroke="#8a2a2a" stroke-width="4"/><path d="M44,14 L56,14" stroke="#e8c86a" stroke-width="3"/>`;
+    case "silver_helm": return `<path d="M24,44 C24,22 76,22 76,44 L76,47 L24,47 Z" fill="#c8ccd8" stroke="#8a90a0" stroke-width="1.5"/>
+      <path d="M50,22 C46,8 54,8 50,22" stroke="#8a2a2a" stroke-width="5" fill="#8a2a2a"/>`;
+    case "scholar_cap": return `<path d="M30,32 L30,20 L70,20 L70,32 Z" fill="#1e2a44" stroke="#6b86bd" stroke-width="1.5"/>
+      <path d="M26,32 L74,32" stroke="#6b86bd" stroke-width="2"/>`;
+    case "green_cap": return `<path d="M28,34 C28,20 72,20 72,34 Z" fill="#3f6b3f"/><path d="M28,34 L72,34" stroke="#2a4a2a" stroke-width="2"/>`;
+    case "cloth_white": return `<path d="M28,34 C28,20 72,20 72,34 Z" fill="#e8e4d8"/><path d="M28,34 L72,34" stroke="#b8b2a0" stroke-width="1.5"/>`;
+    case "cloth_cap": return `<path d="M30,32 C30,22 70,22 70,32 Z" fill="#3a4258"/>`;
+    case "headband": return `<rect x="26" y="30" width="48" height="6" fill="#8a2a2a"/>`;
+    default: return "";
+  }
+}
+function weaponSVG(kind, color){
+  switch(kind){
+    case "sword": return `<path d="M78,96 L78,54" stroke="#c8ccd8" stroke-width="3"/><path d="M74,62 L82,62" stroke="#c9a23a" stroke-width="3"/>`;
+    case "halberd": return `<path d="M80,98 L80,50" stroke="#8a6a3a" stroke-width="3"/>
+      <path d="M80,52 C92,44 92,26 80,34" fill="#c8ccd8" stroke="#8a90a0" stroke-width="1"/>`;
+    case "spear": return `<path d="M80,98 L80,40" stroke="#8a6a3a" stroke-width="3"/><path d="M80,40 L76,50 L80,48 L84,50 Z" fill="#c8ccd8"/>`;
+    case "serpent_spear": return `<path d="M80,98 C74,80 86,72 78,58 C72,48 82,44 80,36" stroke="#6a4a2a" stroke-width="3" fill="none"/>
+      <path d="M80,36 L76,46 L80,44 L84,46 Z" fill="#c8ccd8"/>`;
+    case "bow": return `<path d="M84,50 C96,66 96,84 84,98" stroke="#8a6a3a" stroke-width="2.5" fill="none"/><path d="M84,50 L84,98" stroke="#d8d2c0" stroke-width="1"/>`;
+    case "fan": return `<path d="M80,62 C88,48 96,52 94,64 C92,74 84,74 80,62 Z" fill="#e8e4d8" stroke="#8a90a0"/><path d="M80,62 L80,84" stroke="#6a4a2a" stroke-width="2"/>`;
+    case "axe": return `<path d="M82,98 L82,56" stroke="#6a4a2a" stroke-width="3"/><path d="M82,56 C72,52 70,42 80,40 C90,40 92,50 82,56 Z" fill="#8a90a0"/>`;
+    case "hammer": return `<path d="M82,98 L82,50" stroke="#6a4a2a" stroke-width="3"/><rect x="72" y="38" width="20" height="14" fill="#8a90a0" stroke="#5a6070"/>`;
+    default: return "";
+  }
+}
+function beardSVG(kind, color){
+  switch(kind){
+    case "long": return `<path d="M43,72 C43,99 57,99 57,72" fill="${color}" opacity=".92"/>
+      <path d="M43,64 C45,69 48,70 50,69" stroke="${color}" stroke-width="2.2" fill="none"/>
+      <path d="M57,64 C55,69 52,70 50,69" stroke="${color}" stroke-width="2.2" fill="none"/>`;
+    case "bushy": return `<path d="M32,58 C30,86 70,86 68,58" fill="${color}" opacity=".95"/>`;
+    case "goatee": return `<path d="M50,66 L44,80 L50,84 L56,80 Z" fill="${color}"/>`;
+    case "short": return `<path d="M40,64 C44,74 56,74 60,64" fill="${color}" opacity=".85"/>`;
+    default: return "";
+  }
+}
+function generateCartoonPortrait(g, size){
+  size = size||64;
+  const col = facColor(g.faction);
+  const dark = shade(col,-0.45), mid = shade(col,-0.2);
+  const beardCol = g.beard==="long"&&g.hair==="#1f1a17" ? "#1f1a17" : g.hair;
+  return `<svg class="por" width="${size}" height="${size}" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+    <defs><linearGradient id="bg${g.id}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${mid}"/><stop offset="1" stop-color="${dark}"/></linearGradient></defs>
+    <rect x="0" y="0" width="100" height="100" fill="url(#bg${g.id})"/>
+    <rect x="1" y="1" width="98" height="98" fill="none" stroke="#e8d9a8" stroke-opacity=".45"/>
+    ${weaponSVG(g.weapon)}
+    <path d="M10,100 C10,80 28,72 50,72 C72,72 90,80 90,100 Z" fill="${dark}" stroke="${col}" stroke-width="1.5"/>
+    <path d="M42,72 L50,84 L58,72" fill="#e8e2cf" opacity=".55"/>
+    <ellipse cx="50" cy="52" rx="25" ry="29" fill="${g.skin}"/>
+    <path d="M24,48 C24,20 76,20 76,48" fill="${g.hair}"/>
+    <path d="M24,44 C20,64 26,76 24,80" fill="${g.hair}" opacity=".9"/>
+    <path d="M76,44 C80,64 74,76 76,80" fill="${g.hair}" opacity=".9"/>
+    <path d="M34,44 L44,47" stroke="#2a2620" stroke-width="2"/>
+    <path d="M66,44 L56,47" stroke="#2a2620" stroke-width="2"/>
+    <circle cx="41" cy="52" r="2.6" fill="#1a1d24"/><circle cx="59" cy="52" r="2.6" fill="#1a1d24"/>
+    <path d="M50,54 L50,62" stroke="${shade(g.skin,-0.25)}" stroke-width="1.5"/>
+    <path d="M45,68 C48,70 52,70 55,68" stroke="#7a3a2a" stroke-width="1.8" fill="none"/>
+    ${g.patch?`<path d="M33,44 L49,50" stroke="#141420" stroke-width="5" opacity=".95"/><circle cx="41" cy="52" r="4" fill="#141420" opacity=".9"/>`:""}
+    ${beardSVG(g.beard, beardCol)}
+    ${hatSVG(g.hat)}
+  </svg>`;
+}
+function shade(hex,amt){ // amt<0 變暗
+  const c=hex.replace("#",""); const n=parseInt(c.length===3? c.split("").map(x=>x+x).join(""):c,16);
+  let r=(n>>16)&255,g=(n>>8)&255,b=n&255;
+  r=clamp(Math.round(r+255*amt),0,255); g=clamp(Math.round(g+255*amt),0,255); b=clamp(Math.round(b+255*amt),0,255);
+  return "#"+((1<<24)+(r<<16)+(g<<8)+b).toString(16).slice(1);
+}
+
+/* ---------- HUD ---------- */
+function hudHTML(){
+  if(!S) return "";
+  const f = playerFac();
+  const ap = S.ap;
+  let pips="";
+  for(let i=0;i<Math.min(12,Math.max(ap,8));i++) pips+=`<i class="pip ${i<ap?"on":""}"></i>`;
+  const totalGold = Object.values(S.cities).filter(c=>c.owner===S.playerFaction).reduce((a,c)=>a+c.gold,0);
+  const totalFood = Object.values(S.cities).filter(c=>c.owner===S.playerFaction).reduce((a,c)=>a+c.food,0);
+  const totalTr   = Object.values(S.cities).filter(c=>c.owner===S.playerFaction).reduce((a,c)=>a+c.troops,0);
+  if(isMob()) return `<div class="hud frame">
+    <div class="date">${dateStr()}</div>
+    <div class="ap"><b class="hl">AP ${ap}</b></div>
+    <div class="spacer" style="flex:1"></div>
+    <div class="role" style="display:flex;gap:2px">
+      ${["lord|君","gov|守","adv|師"].map(s=>{const[k,n]=s.split("|");
+        return `<button data-act="role" data-arg="${k}" class="${S.viewRole===k?"on":""}">${n}</button>`}).join("")}
+    </div>
+    <button class="btn sm" data-act="mute" title="音效">${AU.on?"♪":"×"}</button>
+    <button class="btn sm" data-act="openSave">存</button>
+    <div style="flex-basis:100%;height:0"></div>
+    <div class="res" style="display:flex;gap:10px;font-size:12px">
+      <span>金 <b>${fmt(totalGold)}</b></span><span>糧 <b>${fmt(totalFood)}</b></span>
+      <span>兵 <b>${fmt(totalTr)}</b></span><span>城 <b>${myCities().length}</b></span>
+      <span>名聲 <b>${Math.round(f.fame)}</b></span>
+    </div>
+  </div>`;
+  return `<div class="hud frame">
+    <div class="date">${dateStr()}</div>
+    <div class="ap">${pips}</div>
+    <div class="res">
+      <span>金 <b>${fmt(totalGold)}</b></span>
+      <span>糧 <b>${fmt(totalFood)}</b></span>
+      <span>兵 <b>${fmt(totalTr)}</b></span>
+      <span>城 <b>${myCities().length}</b></span>
+      <span>名聲 <b>${Math.round(f.fame)}</b></span>
+    </div>
+    <div class="spacer"></div>
+    <div class="role">
+      ${["lord|君主","gov|太守","adv|軍師"].map(s=>{const[k,n]=s.split("|");
+        return `<button data-act="role" data-arg="${k}" class="${S.viewRole===k?"on":""}">${n}</button>`}).join("")}
+    </div>
+    <button class="btn sm" data-act="openSave">存檔</button>
+    <button class="btn sm" data-act="mute" title="音效">${AU.on?"♪":"×"}</button>
+    <button class="btn sm" data-act="help">?</button>
+  </div>`;
+}
+
+/* ---------- modal ---------- */
+function openModal(html, title, arg){
+  UI.modal = html; UI.modalArg = arg||null;
+  el("modal").classList.add("on");
+  el("modal").innerHTML = `<div class="box frame">
+    <div class="boxtitle"><span>${title||""}</span><div class="spacer"></div>
+      <button class="btn sm" data-act="closeModal">關閉 ✕</button></div>
+    <div class="boxbody">${html}</div></div>`;
+  if(isMob()){ window.scrollTo(0,0); el("modal").scrollTop=0;
+    const bb=el("modal").querySelector(".boxbody"); if(bb) bb.scrollTop=0; }
+}
+function closeModal(){ UI.modal=null; el("modal").classList.remove("on"); el("modal").innerHTML="";
+  if(isMob()) window.scrollTo(0,0); }
+let toastT = null;
+function toast(msg){ const t=el("toast"); t.textContent=msg; t.classList.add("on");
+  clearTimeout(toastT); toastT=setTimeout(()=>t.classList.remove("on"),2200); }
+
+/* =====================================================================
+   §4 MAP —— 戰略地圖 / 月循環 / 建言
+   ===================================================================== */
+function render(){
+  if (UI.scr==="title") { el("app").innerHTML = titleHTML(); return; }
+  if (!S) { UI.scr="title"; el("app").innerHTML=titleHTML(); return; }
+  if (UI.scr==="battle") { renderBattle(); return; }
+  if (UI.scr==="duel")  { renderDuel(); return; }
+  el("app").innerHTML = hudHTML() + mapHTML() + footHTML();
+  UI.scr = "map";
+}
+
+/* ---------- 標題 ---------- */
+function titleHTML(){
+  return `<div class="title">
+    <div class="logo">三國志 III</div>
+    <div class="logosub">復 古 體 驗 版 · RETRO EDITION</div>
+    <div class="menu">
+      <button class="btn" data-act="newGame">新 遊 戲</button>
+      <button class="btn" data-act="loadMenu">讀 取 存 檔</button>
+      <button class="btn" data-act="help">說 明</button>
+    </div>
+    <div class="note" style="position:absolute;bottom:16px">HTML5 · 零外部素材 · 1992 指令節奏 · 桌面／手機雙適配</div>
+  </div>`;
+}
+function newGameMenu(){
+  const list = Object.values(SCENARIOS).map(s=>{
+    const fns = s.playerChoices.map(f=>`${s.factions[f].name}`).join("、");
+    return `<div class="scencard frame" data-act="pickScen" data-arg="${s.id}">
+      <h3>${s.name}</h3>
+      <div class="tiny">${s.year}年 ${s.month}月 · 可選：${fns}</div>
+      <div style="margin-top:6px;color:#cfc7ae">${s.desc}</div>
+    </div>`;
+  }).join("");
+  openModal(`<div class="scenlist">${list}</div>
+    <div class="hr"></div><div class="note">選定劇本後再選勢力。首版 12 城，中原走廊。</div>`, "選擇劇本");
+}
+function pickScen(sid){
+  const sc = SCENARIOS[sid];
+  const rows = sc.playerChoices.map(f=>{
+    const fo = sc.factions[f];
+    const lord = GENERALS.find(g=>g.id===fo.lord);
+    return `<div class="pcard" data-act="pickFac" data-arg="${sid}:${f}">
+      ${lord?generateCartoonPortrait(lord,56):""}
+      <div><div class="nm" style="color:${fo.color}">${fo.name}</div>
+        <div class="st">城 ${fo.cities.length} · 金 ${fmt(fo.gold)} · 糧 ${fmt(fo.food)}<br>名聲 ${fo.fame}</div></div>
+    </div>`;
+  }).join("");
+  openModal(`<div class="cols" style="gap:12px;flex-wrap:wrap">${rows}</div>`, `${sc.name} · 選擇勢力`);
+}
+function loadMenu(){
+  const rows = SLOTS.map((k,i)=>{
+    const m = slotMeta(k);
+    const label = k==="sg3.auto"?"自動存檔":`第 ${i+1} 槽`;
+    return `<div class="pcard" data-act="doLoad" data-arg="${k}" style="margin-bottom:6px;width:100%">
+      <div style="width:100%"><div class="nm">${label}</div>
+      <div class="st">${m?`${m.y}年${m.m}月 · ${m.fac} · 城 ${m.cities}`:"（空）"}</div></div></div>`;
+  }).join("");
+  openModal(`<div>${rows}</div>
+    <div class="hr"></div>
+    <div class="row" style="display:flex;gap:8px">
+      <button class="btn sm" data-act="export">匯出存檔 JSON</button>
+      <label class="btn sm" style="display:inline-block">匯入存檔<input type="file" accept=".json" style="display:none" onchange="importSave(this.files[0])"></label>
+    </div>`, "讀取存檔");
+}
+
+/* ---------- 地圖 ---------- */
+function mapHTML(){
+  const c = S.cities[S.sel];
+  return `<div class="maprow">
+    <div class="mapbox frame">${mapSVG()}</div>
+    <div class="side frame">${sideHTML(c)}</div>
+  </div>`;
+}
+function mapSVG(){
+  const seen = {};
+  let roads="";
+  Object.values(S.cities).forEach(a=>{
+    (a.roads||[]).forEach(bid=>{
+      const b=S.cities[bid]; if(!b) return;
+      const k=[a.id,b.id].sort().join("-"); if(seen[k]) return; seen[k]=1;
+      roads += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#8fa6cc" stroke-width="2" opacity=".35" stroke-dasharray="6 4"/>`;
+    });
+  });
+  let cities="";
+  const k = isMob()? 1.35 : 1;
+  const FS = Math.round(15*k);
+  const all = Object.values(S.cities);
+  const boxes = [];
+  const overlapArea = (a,b)=>{
+    const w = Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x);
+    const h = Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y);
+    return (w>0&&h>0)? w*h : 0;
+  };
+  // 城名避讓：上/下/左/右 四選一，取與其他城池圓點、已放標籤重疊最少者
+  const labels = {};
+  all.slice().sort((a,b)=>a.y-b.y||a.x-b.x).forEach(c=>{
+    const w = c.name.length*FS*1.02, h = FS*1.35;
+    const cands = [
+      {ax:"middle", dx:0, dy:-(30+h), tx:c.x, ty:c.y-30},
+      {ax:"middle", dx:0, dy:22,     tx:c.x, ty:c.y+22+h*0.78},
+      {ax:"end",    dx:-(30+w), dy:0, tx:c.x-30, ty:c.y+h*0.32},
+      {ax:"start",  dx:30,      dy:0, tx:c.x+30, ty:c.y+h*0.32}
+    ];
+    let best=cands[0], bestScore=1e9;
+    cands.forEach(cd=>{
+      const bx = cd.ax==="middle"? c.x-w/2 : cd.ax==="end"? c.x-30-w : c.x+30;
+      const by = cd.ty - h*0.8;
+      let score = 0;
+      all.forEach(o=>{
+        if(o.id===c.id) return;
+        const d = Math.hypot(o.x-(bx+w/2), o.y-(by+h/2));
+        if (d < 58) score += (58-d)*(58-d);
+      });
+      boxes.forEach(b=>{ score += overlapArea({x:bx,y:by,w,h}, b)*6; });
+      if (bx<6 || bx+w>954 || by<4 || by+h>594) score += 900;
+      if(c.owner===S.playerFaction) score += 40;  // 我方留出下方徽章
+      if (score<bestScore){ bestScore=score; best={bx,by,ax:cd.ax,tx:cd.tx,ty:cd.ty,cd}; }
+    });
+    boxes.push({x:best.bx,y:best.by,w,h});
+    labels[c.id]=best;
+  });
+  all.forEach(c=>{
+    const col = facColor(c.owner);
+    const isCap = S.factions[c.owner] && S.factions[c.owner].cities[0]===c.id;
+    const sel = S.sel===c.id;
+    const mine = c.owner===S.playerFaction;
+    const L = labels[c.id];
+    cities += `<g data-act="selCity" data-arg="${c.id}" style="cursor:pointer">
+      ${sel?`<circle cx="${c.x}" cy="${c.y}" r="29" fill="none" stroke="#e8c86a" stroke-width="3" opacity=".9"/>`:""}
+      <circle cx="${c.x}" cy="${c.y}" r="21" fill="${col}" opacity=".26"/>
+      <circle cx="${c.x}" cy="${c.y}" r="14" fill="${col}" stroke="${isCap?"#e8c86a":"#0a1430"}" stroke-width="${isCap?3:2}"/>
+      <circle cx="${c.x}" cy="${c.y}" r="4.5" fill="#e8e2cf" opacity="${mine?.95:.55}"/>
+      <text x="${L.tx}" y="${L.ty}" text-anchor="${L.ax}" font-size="${FS}" fill="#f0e9d6"
+        style="letter-spacing:${k>1?0:1}px;text-shadow:0 2px 6px #000">${c.name}</text>
+      ${mine?`<g><rect x="${c.x-(k>1?32:25)}" y="${c.y+16}" width="${k>1?64:50}" height="${k>1?18:15}" rx="3" fill="#08132c" opacity=".9" stroke="#ffe9a8" stroke-opacity=".35"/>
+        <text x="${c.x}" y="${c.y+16+(k>1?14.5:12.8)}" text-anchor="middle" font-size="${k>1?12.5:10}" fill="#ffe9a8">兵${fmt(c.troops)}</text></g>`:""}
+    </g>`;
+  });
+  return `<svg viewBox="0 0 960 600" preserveAspectRatio="xMidYMid meet">
+    <defs><radialGradient id="sea" cx=".5" cy=".4" r=".8">
+      <stop offset="0" stop-color="#12294f"/><stop offset="1" stop-color="#07101f"/></radialGradient></defs>
+    <rect x="0" y="0" width="960" height="600" fill="url(#sea)"/>
+    ${[0,1,2,3,4].map(i=>`<line x1="0" y1="${120+i*100}" x2="960" y2="${120+i*100}" stroke="#ffffff08"/>`).join("")}
+    ${roads}
+    ${cities}
+    <text x="24" y="580" font-size="12" fill="#5f7ba8">${Object.keys(S.cities).length} 城 · ${Object.values(S.factions).filter(f=>f.alive).length} 路勢力</text>
+  </svg>`;
+}
+function sideHTML(c){
+  if(!c) return "";
+  const g = S.generals[c.governor];
+  const list = gensIn(c.id).slice(0,5);
+  const adv = advisorFor(c);
+  const taxRate = c.taxRate==null?B.taxRateDefault:c.taxRate;
+  return `
+    <div style="display:flex;align-items:center;gap:8px">
+      <div style="font-size:17px;color:var(--gold2);letter-spacing:2px">${c.name}</div>
+      <div class="tag">${c.size}城</div>
+      <div class="tag" style="border-color:${facColor(c.owner)};color:${facColor(c.owner)}">${factionName(c.owner)}</div>
+      ${c.flags&&c.flags.openGate?`<div class="tag" style="border-color:#c8a6ff;color:#c8a6ff">內應</div>`:""}
+    </div>
+    <div class="tiny">${c.region} · ${c.terrain} · 人口 ${fmt(c.pop)}</div>
+    <div class="hr"></div>
+    <div class="cols" style="display:flex;gap:8px;font-size:12px">
+      <div style="flex:1">金 <span class="hl">${fmt(c.gold)}</span></div>
+      <div style="flex:1">糧 <span class="hl">${fmt(c.food)}</span></div>
+    </div>
+    <div class="cols" style="display:flex;gap:8px;font-size:12px;margin-top:2px">
+      <div style="flex:1">兵 <span class="hl">${fmt(c.troops)}</span></div>
+      <div style="flex:1">稅率 <span class="hl">${taxRate}%</span></div>
+    </div>
+    ${c.owner===S.playerFaction?`<div style="display:flex;gap:4px;margin-top:6px">
+      <button class="btn sm" data-act="openCity" data-arg="${c.id}" style="flex:1">政 務</button>
+      <button class="btn sm gold" data-act="marchMenu" data-arg="${c.id}" style="flex:1">出 征</button>
+    </div>`:""}
+    <div class="hr"></div>
+    ${bar("耕作",c.agri,"#6fbf7f")}
+    ${bar("商業",c.comm,"#d9b25a")}
+    ${bar("治水",c.water,"#6fa8dc")}
+    ${bar("民心",c.order,"#e08a72")}
+    ${bar("訓練",c.train,"#b08fd8")}
+    ${bar("士氣",c.morale,"#e8c86a")}
+    <div class="tiny">城牆耐久 ${Math.round(c.wall).toLocaleString()}　城門 ${Math.round(c.gate).toLocaleString()}</div>
+    <div class="hr"></div>
+    <div class="tiny">太守：<span class="hl">${g?g.name:"（未任）"}</span>${g?` 統${g.lead} 武${g.str} 智${g.int}`:""}</div>
+    <div class="tiny" style="margin-top:3px">駐將：${list.map(x=>x.name).join("、")||"（無）"}</div>
+    <div class="hr"></div>
+    <div data-act="briefing" style="border:1px solid #35507f;background:#0a1936;padding:6px;margin-top:2px;cursor:pointer">
+      <div style="display:flex;gap:6px;align-items:flex-start">
+        ${adv&&adv.g?generateCartoonPortrait(adv.g,40):`<div class="por" style="width:40px;height:40px;border:1px solid #35507f"></div>`}
+        <div style="flex:1;font-size:12px;line-height:1.55;color:#dfe6f5">
+          <div class="tiny" style="color:var(--gold2)">軍師建言${adv&&adv.g?` · ${adv.g.name}`:""}</div>
+          ${adv?adv.text:`主公，帳中尚無軍師，宜擇智者任之。`}
+          <div class="tiny" style="color:#7f93b8;margin-top:3px">▸ 點此重溫本月三條奏事</div>
+        </div>
+      </div>
+    </div>
+    ${c.owner===S.playerFaction?"":`<div class="tiny" style="margin-top:8px">（非我方城池，僅可偵察）</div>`}`;
+}
+function bar(label,v,color){
+  return `<div class="tiny" style="display:flex;justify-content:space-between"><span>${label}</span><span class="hl">${Math.round(v)}</span></div>
+  <div class="bar"><i style="width:${clamp(v,0,100)}%;background:${color}"></i></div>`;
+}
+function footHTML(){
+  const busy = UI.bmode!=="idle";
+  return `<div class="foot frame">
+    <button class="btn" data-act="openCity" data-arg="${S.sel}">城 市 政 務</button>
+    <button class="btn" data-act="genList">武 將 一 覽</button>
+    <button class="btn" data-act="intel">勢 力 情 報</button>
+    <div class="spacer" style="flex:1"></div>
+    <button class="btn" data-act="openSave">存 / 讀</button>
+    <button class="btn gold" data-act="endMonth" ${S.ap<=0?"":""}>結 束 本 月 ▶</button>
+  </div>`;
+}
+function advisorFor(c){
+  const f = S.factions[S.playerFaction];
+  const adv = advisorOf(S.playerFaction);
+  if(!adv) return {g:null, text:"主公，帳中尚無軍師，宜擇智者任之。"};
+  const rules = ADVISOR_RULES.filter(r=>r.cond(c,f,S)).sort((a,b)=>a.pri-b.pri).slice(0,1);
+  return {g:adv, text: rules.length? rules[0].text(c,S) : "宜勸農積穀，以俟天時。"};
+}
+
+/* ---------- 月循環 ---------- */
+function startMonth(first){
+  const c = S.clock;
+  Object.values(S.cities).forEach(city=>{
+    if(city.taxRate==null) city.taxRate=B.taxRateDefault;
+    // 民心漂移
+    city.order = clamp(city.order + (0.35 - city.taxRate/100)*6, 0, 100);
+    // 治安回復（治水帶來的穩定）
+    if(c.owner) city.order = clamp(city.order + city.water*0.01, 0, 100);
+  });
+  // 武將體力 / 傷勢
+  Object.values(S.generals).forEach(g=>{
+    if(g.stamina==null) g.stamina=100;
+    g.stamina = clamp(g.stamina + B.staminaRegen, 0, B.staminaMax);
+    if(g.injured>0){ g.injured--; if(g.injured===0) g.hp=100; }
+  });
+  // 稅收 / 秋收 / 災害
+  Object.values(S.cities).forEach(city=>{
+    if(!city.owner) return;
+    if(c.m===B.taxMonth){
+      const gold = Math.round(city.pop*(0.60+0.40*city.agri/100)*(city.taxRate/100)*(0.55+0.45*city.order/100)*0.9);
+      city.gold += gold;
+      if(city.owner===S.playerFaction) log(`${city.name} 徵稅得金 ${fmt(gold)}`);
+    }
+    if(c.m===B.harvestMonth){
+      const food = Math.round(city.pop*(0.50+0.50*city.agri/100)*(0.55+0.45*city.order/100)*1.4);
+      city.food += food;
+      if(city.owner===S.playerFaction) log(`${city.name} 秋收得糧 ${fmt(food)}`);
+    }
+    disasterCheck(city, c.m);
+  });
+  // 行動點
+  const myGens = Object.values(S.generals).filter(g=>g.faction===S.playerFaction).length;
+  S.ap = clamp(Math.floor(B.apBase + myGens*B.apPerGen), 4, B.apCap);
+  UI.bmode="idle";
+  if(S.playerFaction){ clearTimeout(S._briefT); S._briefT=setTimeout(()=>showBriefing(), 700); }
+}
+function briefingItems(){
+  const my=myCities(), items=[], m=S.clock.m;
+  if(!advisorOf(S.playerFaction)) items.push({k:"軍師",c:"#ff9a7a",t:"帳中尚無軍師，建言只能泛論。宜速擇智謀之士（智 70 以上）任之，方能運籌帷幄。"});
+  const worst=my.slice().sort((a,b)=>(a.food/(a.troops||1))-(b.food/(b.troops||1)))[0];
+  if(worst){
+    const days=Math.floor(worst.food/Math.max(0.1,worst.troops*B.foodPerKiloDay));
+    if(days<45) items.push({k:"糧草",c:"#ff9a7a",t:`${worst.name}僅餘約 ${days} 日之糧（兵 ${fmt(worst.troops)}），宜先糴糧或由他城輸送；大軍一斷炊，士氣立墜。`});
+  }
+  const th=my.map(c=>({c,n:threatOf(c)})).filter(x=>x.n&&x.n.owner!==S.playerFaction&&x.n.troops>x.c.troops*1.25)
+      .sort((a,b)=>(b.n.troops/b.c.troops)-(a.n.troops/a.c.troops))[0];
+  if(th) items.push({k:"敵情",c:"#e8c86a",t:`${th.n.name}屯兵 ${fmt(th.n.troops)}，${th.c.name}僅 ${fmt(th.c.troops)}；宜增戍、築牆，或遣使結援。`});
+  const spy=Object.values(S.cities).find(c=>c.owner!==S.playerFaction&&c.flags&&c.flags.openGate&&
+      neighbors(c).some(n=>n.owner===S.playerFaction));
+  if(spy) items.push({k:"奇襲",c:"#c8a6ff",t:`${spy.name}內應已伏，戰時城門易破；若兵糧足備，此月可圖。`});
+  const lowTrain=my.slice().sort((a,b)=>a.train-b.train)[0];
+  if(lowTrain && lowTrain.train<55) items.push({k:"練兵",c:"#8fd0a0",t:`${lowTrain.name}訓練僅 ${lowTrain.train}，野戰易亂；宜先操演，再議出征。`});
+  const lowOrder=my.slice().sort((a,b)=>a.order-b.order)[0];
+  if(lowOrder && lowOrder.order<42) items.push({k:"民心",c:"#e8c86a",t:`${lowOrder.name}民心僅 ${Math.round(lowOrder.order)}，賦重民怨；宜施捨或降稅以安之。`});
+  const lowLoy=Object.values(S.generals).filter(g=>g.faction===S.playerFaction&&!g.isLord)
+      .sort((a,b)=>a.loyalty-b.loyalty)[0];
+  if(lowLoy && lowLoy.loyalty<58) items.push({k:"人事",c:"#c8a6ff",t:`${lowLoy.name}忠誠僅 ${lowLoy.loyalty}，久必生變；宜褒賞以固其心。`});
+  if(m===1) items.push({k:"時令",c:"#9fc4e8",t:`正月徵稅已入府庫；春耕在即，宜留金買糧，勿盡耗於徵兵。`});
+  else if(m===7) items.push({k:"時令",c:"#9fc4e8",t:`七月秋收，糧倉漸實；宜修城囤糧，以備秋冬用兵。`});
+  else if(m>=6&&m<=8){
+    const w=my.slice().sort((a,b)=>a.water-b.water)[0];
+    if(w&&w.water<55) items.push({k:"防汛",c:"#9fc4e8",t:`${w.name}治水僅 ${w.water}，汛期將至；宜先修堤，免遭水患。`});
+  } else if(m>=11||m<=2) items.push({k:"時令",c:"#9fc4e8",t:`風雪之月，糧耗增半、騎兵難馳；遠征宜緩，先固根本。`});
+  if(items.length<3){
+    const total=my.reduce((a,c)=>a+c.troops,0);
+    const foe=Object.values(S.factions).filter(f=>f.alive&&f.id!==S.playerFaction)
+      .reduce((a,f)=>a+f.cities.reduce((x,id)=>x+(S.cities[id]?S.cities[id].troops:0),0),0);
+    items.push({k:"形勢",c:"#8fd0a0",t:`我軍總兵 ${fmt(total)}，諸路合計 ${fmt(foe)}；宜先併弱鄰，積小勝為大勢。`});
+  }
+  while(items.length<3){
+    items.push({k:"內政",c:"#8fd0a0",t:`${my[0]?my[0].name:"各城"}四境暫安，宜勸農積穀、練兵養士，以俟天時。`});
+  }
+  return items.slice(0,3);
+}
+function showBriefing(){
+  if(!S||!S.playerFaction) return;
+  if(BT&&!BT.over) return;
+  const tt=document.getElementById("toast"); if(tt) tt.classList.remove("on");
+  const adv=advisorOf(S.playerFaction);
+  const items=briefingItems();
+  openModal(`<div style="display:flex;gap:12px;align-items:flex-start">
+      ${adv?generateCartoonPortrait(adv,86):`<div class="por" style="width:86px;height:86px;border:1px solid #35507f"></div>`}
+      <div style="flex:1">
+        <div style="color:var(--gold2);letter-spacing:2px;font-size:16px">${adv?adv.name:"幕僚"}</div>
+        <div class="tiny" style="margin-top:3px">${adv?`軍師 ${adv.name}（智 ${adv.int}）`:"帳中尚無軍師，權以幕僚所陳"}　·　${S.clock.y} 年 ${S.clock.m} 月</div>
+        <div class="tiny" style="color:#9fb0cc">每月只陳三事，請主公裁奪。</div>
+      </div>
+    </div>
+    <div class="hr"></div>
+    ${items.map((it,i)=>`<div style="display:flex;gap:9px;margin:10px 0;font-size:13.5px;line-height:1.75">
+        <div style="flex:0 0 24px;height:24px;line-height:22px;text-align:center;border:1px solid ${it.c};color:${it.c};font-weight:700">${i+1}</div>
+        <div style="flex:1"><b style="color:${it.c};letter-spacing:1px">${it.k}</b>　${it.t}</div>
+      </div>`).join("")}
+    <div class="hr"></div>
+    <div class="note">※ 建言依當前糧草、敵情、練兵、民心與時令自動排序；軍師智力越高，著眼越準。</div>
+    <div style="margin-top:10px"><button class="btn gold" data-act="closeModal">閱 畢</button></div>`, "軍 師 奏 事");
+}
+function disasterCheck(city, m){
+  let p = 0.08 + 0.20*(1-city.water/100) + 0.10*(1-city.order/100);
+  if (m>=6&&m<=8) p*=1.5;
+  if (m>=4&&m<=7) p*=1.2;
+  p = clamp(p, 0.02, 0.42);
+  if(!chance(p)) return;
+  const kinds = ["旱災","蝗災","水災","疫病"];
+  const w = m>=6&&m<=8 ? [0.3,0.25,0.35,0.1] : [0.35,0.25,0.25,0.15];
+  let r=rnd(), idx=0, acc=0;
+  for(let i=0;i<4;i++){ acc+=w[i]; if(r<=acc){ idx=i; break; } }
+  const k=kinds[idx];
+  if(k==="旱災"){ city.agri=clamp(city.agri-rint(3,6),0,100); city.order=clamp(city.order-5,0,100); }
+  if(k==="蝗災"){ city.food=Math.max(0,city.food-Math.round(city.pop*0.6)); city.agri=clamp(city.agri-2,0,100); }
+  if(k==="水災"){ city.order=clamp(city.order-8,0,100); city.pop=Math.max(10,Math.round(city.pop*0.97)); city.wall=Math.max(600,city.wall-100); }
+  if(k==="疫病"){ city.troops=Math.max(0,Math.round(city.troops*0.92)); city.order=clamp(city.order-6,0,100); }
+  if(city.owner===S.playerFaction) log(`${city.name} 遭遇${k}，損失匪淺`);
+}
+function endMonth(){
+  if(!S || UI.scr!=="map") return;
+  if(UI.bmode!=="idle") return;
+  aiPhase();   // 內部：抽解 AI 出征 → 我方守城開戰場，或直接 finishMonth()
+}
+function gameOver(){
+  openModal(`<div style="text-align:center;padding:40px 0">
+    <div style="font-size:30px;color:#c0392b;letter-spacing:6px">勢力滅亡</div>
+    <div class="tiny" style="margin-top:12px">${dateStr()} · 大勢已去，非戰之罪。</div>
+    <div style="margin-top:24px"><button class="btn" data-act="toTitle">返回標題</button></div></div>`, "敗 亡");
+}
+function victory(){
+  openModal(`<div style="text-align:center;padding:40px 0">
+    <div style="font-size:30px;color:#e8c86a;letter-spacing:6px">天下歸一</div>
+    <div class="tiny" style="margin-top:12px">${dateStr()} · 霸業已成。</div>
+    <div style="margin-top:24px"><button class="btn" data-act="toTitle">返回標題</button></div></div>`, "勝 利");
+}
+
+/* =====================================================================
+   §5 CITY —— 內政 / 人事 / 軍事 / 外交
+   ===================================================================== */
+const DOM_CMDS = [
+  {k:"agri", n:"耕作", gold:20, desc:"墾殖田畝，增產糧食"},
+  {k:"comm", n:"商業", gold:20, desc:"振興市集，增進稅收"},
+  {k:"water",n:"治水", gold:25, desc:"修堤築堰，減免災害"},
+  {k:"dev",  n:"開發", gold:30, desc:"闢城郊、增人口"},
+  {k:"order",n:"施捨", gold:6,  desc:"開倉賑濟，安撫民心"}
+];
+function openCity(id){ UI.cityId=id||S.sel; UI.tab="domestic"; UI.pick=null; renderCityModal(); }
+function renderCityModal(){
+  const c = S.cities[UI.cityId]; if(!c) return;
+  const tabs = [["domestic","內政"],["personnel","人事"],["military","軍事"],["diplo","外交"]];
+  const tabHTML = `<div class="tabs">${tabs.map(t=>
+    `<button data-act="tab" data-arg="${t[0]}" class="${UI.tab===t[0]?"on":""}">${t[1]}</button>`).join("")}</div>`;
+  let body = "";
+  if (UI.tab==="domestic")  body = domesticHTML(c);
+  if (UI.tab==="personnel") body = personnelHTML(c);
+  if (UI.tab==="military")  body = militaryHTML(c);
+  if (UI.tab==="diplo")     body = diploHTML(c);
+  openModal(tabHTML + body, `${c.name} · ${factionName(c.owner)}　AP ${S.ap}`);
+}
+function cityStatCol(c){
+  return `<div class="cstat" style="width:210px;font-size:12px">
+    <div style="font-size:16px;color:var(--gold2);letter-spacing:2px">${c.name}</div>
+    <div class="tiny">${c.region} · ${c.size}城 · ${c.terrain}</div>
+    <div class="hr"></div>
+    <div class="tiny">金 <span class="hl">${fmt(c.gold)}</span>　糧 <span class="hl">${fmt(c.food)}</span></div>
+    <div class="tiny">兵 <span class="hl">${fmt(c.troops)}</span>　人口 ${fmt(c.pop)}</div>
+    ${c.owner===S.playerFaction?`<div style="display:flex;gap:4px;margin-top:6px">
+      <button class="btn sm" data-act="openCity" data-arg="${c.id}" style="flex:1">政 務</button>
+      <button class="btn sm gold" data-act="marchMenu" data-arg="${c.id}" style="flex:1">出 征</button>
+    </div>`:""}
+    <div class="hr"></div>
+    ${bar("耕作",c.agri,"#6fbf7f")}${bar("商業",c.comm,"#d9b25a")}
+    ${bar("治水",c.water,"#6fa8dc")}${bar("民心",c.order,"#e08a72")}
+    ${bar("訓練",c.train,"#b08fd8")}${bar("士氣",c.morale,"#e8c86a")}
+    <div class="tiny">城牆 ${Math.round(c.wall).toLocaleString()}　城門 ${Math.round(c.gate).toLocaleString()}</div>
+    <div class="hr"></div>
+    <div class="tiny">太守 ${S.generals[c.governor]?S.generals[c.governor].name:"（未任）"}</div>
+    <div class="tiny">駐將 ${gensIn(c.id).map(g=>g.name).join("、")||"（無）"}</div>
+  </div>`;
+}
+function genPicker(cmds, gids, hint){
+  return `<div style="margin-bottom:6px" class="tiny">${hint||"選擇執行武將（消耗 1 行動力）"}</div>
+    ${gids.map(id=>{
+      const g=S.generals[id];
+      return `<div class="pcard" data-act="pickGen" data-arg="${id}" style="margin-bottom:5px">
+        ${generateCartoonPortrait(g,44)}
+        <div style="flex:1"><div class="nm">${g.name} <span class="tiny">${g.traitName||traitName(g.trait)}</span></div>
+        <div class="st">統${g.lead} 武${g.str} 智${g.int} 政${g.pol} 魅${g.cha} · 體力 ${Math.round(g.stamina)}</div></div>
+      </div>`;}).join("")}`;
+}
+function staminaOK(g, need){
+  if(g.stamina < need){ toast(`${g.name} 體力不足（${Math.round(g.stamina)}）`); return false; }
+  return true;
+}
+function spendAP(n=1){ if(S.ap<n){ toast("行動力不足，請結束本月"); return false; } S.ap-=n; return true; }
+
+/* ---------- 內政 ---------- */
+function domesticHTML(c){
+  if (UI.pick && UI.pick.cmd) {
+    return `<div class="cbodyrow" style="display:flex;gap:12px">${cityStatCol(c)}<div style="flex:1">
+      <div class="tiny" style="color:var(--gold2)">${UI.pick.label}　—　選擇武將</div>
+      ${genPicker(null, gensIn(c.id, S.playerFaction).map(g=>g.id))}
+      <button class="btn sm" data-act="pickCancel">返回</button></div></div>`;
+  }
+  const rows = DOM_CMDS.map(cm=>{
+    const ok = c.gold>=cm.gold && S.ap>0;
+    return `<button class="btn" data-act="pickCmd" data-arg="${cm.k}" ${ok?"":"disabled"}
+      style="text-align:left;padding:8px 10px">
+      <b>${cm.n}</b> <span class="tiny">金 ${cm.gold}</span><br>
+      <span class="tiny">${cm.desc}</span></button>`;
+  }).join("");
+  return `<div class="cbodyrow" style="display:flex;gap:12px">${cityStatCol(c)}
+    <div style="flex:1">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${rows}</div>
+      <div class="hr"></div>
+      <div class="tiny" style="color:var(--gold2)">稅率　目前 ${c.taxRate==null?B.taxRateDefault:c.taxRate}%（40% 為中立；過高傷民心）</div>
+      <div style="display:flex;gap:4px;margin-top:4px">
+        ${[20,30,40,50,60,70].map(t=>`<button class="btn sm ${((c.taxRate??40)===t)?"gold":""}" data-act="setTax" data-arg="${t}">${t}%</button>`).join("")}
+      </div>
+      <div class="hr"></div>
+      <div class="tiny" style="color:var(--gold2)">糧草買賣　（買 10 金 → 15 糧；賣 20 糧 → 10 金；市價隨商業浮動）</div>
+      <div style="display:flex;gap:4px;margin-top:4px">
+        <button class="btn sm" data-act="trade" data-arg="buy10">買糧 10 金</button>
+        <button class="btn sm" data-act="trade" data-arg="buy30">買糧 30 金</button>
+        <button class="btn sm" data-act="trade" data-arg="sell20">賣糧 20 石</button>
+      </div>
+      <div class="hr"></div>
+      <div class="tiny">※ 每道指令消耗 1 行動力與武將體力；體力低於 60 效果打折。</div>
+    </div></div>`;
+}
+function execDev(cmdKey, gid){
+  const c=S.cities[UI.cityId], g=S.generals[gid];
+  const cm = DOM_CMDS.find(x=>x.k===cmdKey); if(!cm) return;
+  if(!staminaOK(g, B.devStamina)) return;
+  if(c.gold < cm.gold){ toast("金不足"); return; }
+  if(!spendAP()) return;
+  c.gold -= cm.gold;
+  g.stamina = Math.max(0, g.stamina - B.devStamina);
+  const fat = g.stamina>=60?1:g.stamina>=30?0.75:0.45;
+  const base = (0.45+0.55*g.pol/100)*(0.90+0.20*(g.cha-50)/50)*fat;
+  if(cmdKey==="dev"){
+    const dp = Math.max(1, Math.round(2*base*rand(0.9,1.1)));
+    c.pop = Math.round(c.pop*(1+dp/100));
+    log(`${c.name}：${g.name} 開發城郊，人口 +${dp}%`);
+    toast(`開發完成　人口 +${dp}%`);
+    UI.pick=null; renderCityModal(); render(); return;
+  }
+  const eff = base*(1-0.6*c[cm.k]/100)*rand(0.9,1.1);
+  const d = Math.max(1, Math.round(B.devBase[cm.k]*eff));
+  c[cm.k] = clamp(c[cm.k]+d, 0, 100);
+  if(cmdKey==="order"){ c.food = Math.max(0, c.food-1); }
+  log(`${c.name}：${g.name} ${cm.n}，${statName(cmdKey)} +${d}`);
+  toast(`${cm.n}成功　${statName(cmdKey)} +${d}`);
+  UI.pick=null; renderCityModal(); render();
+}
+function statName(k){ return {agri:"耕作",comm:"商業",water:"治水",order:"民心"}[k]||k; }
+function setTax(t){
+  const c=S.cities[UI.cityId]; c.taxRate=+t;
+  log(`${c.name}：稅率改為 ${t}%`);
+  renderCityModal(); render();
+}
+function trade(kind){
+  const c=S.cities[UI.cityId];
+  const commM = 0.8 + c.comm/200;      // 商業越高，買糧越划算
+  if(kind==="buy10"||kind==="buy30"){
+    const gold = kind==="buy10"?10:30;
+    if(c.gold<gold){ toast("金不足"); return; }
+    c.gold-=gold; const food=Math.round(gold*1.5*commM); c.food+=food;
+    toast(`購糧 ${fmt(food)}`); log(`${c.name}：購糧 ${fmt(food)}，費金 ${fmt(gold)}`);
+  } else {
+    const food=20; if(c.food<food){ toast("糧不足"); return; }
+    c.food-=food; const gold=Math.round(10*commM); c.gold+=gold;
+    toast(`售糧得金 ${fmt(gold)}`); log(`${c.name}：售糧 ${fmt(food)}，得金 ${fmt(gold)}`);
+  }
+  renderCityModal(); render();
+}
+
+/* ---------- 人事 ---------- */
+function personnelHTML(c){
+  if (UI.pick && UI.pick.kind) {
+    return `<div class="cbodyrow" style="display:flex;gap:12px">${cityStatCol(c)}<div style="flex:1">${pickBody(c)}</div></div>`;
+  }
+  const btns = [
+    ["explore","探索","尋訪在野賢才、寶物、金錢","金 5 · 體力 15"],
+    ["recruit","登用","招攬在野或他勢力之將","1 行動力"],
+    ["reward","褒賞","以金帛升忠誠","金 20"],
+  ].map(b=>`<button class="btn" data-act="pickKind" data-arg="${b[0]}" ${S.ap>0?"":"disabled"} style="text-align:left;padding:8px 10px">
+      <b>${b[1]}</b><br><span class="tiny">${b[2]}　（${b[3]}）</span></button>`).join("");
+  return `<div class="cbodyrow" style="display:flex;gap:12px">${cityStatCol(c)}
+    <div style="flex:1">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">${btns}</div>
+      <div class="hr"></div>
+      <div class="tiny" style="color:var(--gold2)">人事任命</div>
+      <div style="display:flex;gap:4px;margin-top:4px;flex-wrap:wrap">
+        <button class="btn sm" data-act="appoint" data-arg="advisor">任軍師</button>
+        <button class="btn sm" data-act="appoint" data-arg="governor">任太守</button>
+      </div>
+      <div class="hr"></div>
+      <div class="tiny" style="color:var(--gold2)">俘虜處置</div>
+      ${prisonerList(c)}
+      <div class="hr"></div>
+      <div class="tiny">在野武將（可登用）：${wildIn(c.id).map(g=>g.name).join("、")||"無"}</div>
+    </div></div>`;
+}
+function pickBody(c){
+  const k = UI.pick.kind;
+  if (k==="explore") return `<div class="tiny" style="color:var(--gold2);margin-bottom:6px">探索 — 選擇武將</div>
+    ${genPicker(null, gensIn(c.id,S.playerFaction).map(g=>g.id), "消耗 金 5、體力 15")}
+    <button class="btn sm" data-act="pickCancel">返回</button>`;
+  if (k==="recruit") {
+    const cands = Object.values(S.generals).filter(g=>g.city===c.id && !g.isLord && !g.governor &&
+      (g.faction==="" || (g.faction!==S.playerFaction && g.prisoner)));
+    return `<div class="tiny" style="color:var(--gold2);margin-bottom:6px">登用 — 對象</div>
+      ${cands.length?cands.map(g=>`<div class="pcard" data-act="pickTarget" data-arg="${g.id}" style="margin-bottom:5px">
+        ${generateCartoonPortrait(g,44)}<div style="flex:1"><div class="nm">${g.name}</div>
+        <div class="st">${g.faction?factionName(g.faction)+" · 俘虜":"在野"} · 智${g.int} 魅${g.cha} · 忠誠 ${g.loyalty} · 相性 ${g.affinity}</div></div></div>`).join("")
+        :`<div class="tiny">此城暫無可登用之人。（可先「探索」尋訪）</div>`}
+      <button class="btn sm" data-act="pickCancel">返回</button>`;
+  }
+  if (k==="reward") {
+    const gids = gensIn(c.id,S.playerFaction).filter(g=>g.loyalty<100).map(g=>g.id);
+    return `<div class="tiny" style="color:var(--gold2);margin-bottom:6px">褒賞 — 對象（金 20）</div>
+      ${gids.length?genPicker(null,gids,"消耗 金 20"):`<div class="tiny">眾將忠誠已滿。</div>`}
+      <button class="btn sm" data-act="pickCancel">返回</button>`;
+  }
+  return "";
+}
+function wildIn(cityId){ return Object.values(S.generals).filter(g=>g.city===cityId && g.faction===""); }
+function prisonerList(c){
+  const ps = Object.values(S.generals).filter(g=>g.prisoner && g.city===c.id);
+  if(!ps.length) return `<div class="tiny" style="margin-top:4px">（無俘虜）</div>`;
+  return ps.map(g=>`<div class="pcard" style="margin-top:5px;cursor:default">
+    ${generateCartoonPortrait(g,40)}<div style="flex:1"><div class="nm">${g.name}</div>
+    <div class="st">${g.factionName||""} 俘虜 · 忠誠 ${g.loyalty}</div>
+    <div style="display:flex;gap:4px;margin-top:4px">
+      <button class="btn sm" data-act="prisoner" data-arg="${g.id}:hire">登用</button>
+      <button class="btn sm" data-act="prisoner" data-arg="${g.id}:free">釋放</button>
+      <button class="btn sm red" data-act="prisoner" data-arg="${g.id}:kill">處斬</button>
+    </div></div></div>`).join("");
+}
+function execExplore(gid){
+  const c=S.cities[UI.cityId], g=S.generals[gid];
+  if(c.gold<5){ toast("金不足"); return; }
+  if(!staminaOK(g,15)) return;
+  if(!spendAP()) return;
+  c.gold-=5; g.stamina-=15;
+  const p = 0.25 + 0.40*g.int/100;
+  if(!chance(p)){ log(`${c.name}：${g.name} 探索無所獲`); toast("遍尋不獲"); }
+  else {
+    const wilds = wildIn(c.id).filter(x=>!c.scouted.includes(x.id));
+    let r=rnd();
+    if(r<0.45 && wilds.length){
+      const w=pick(wilds); c.scouted.push(w.id);
+      log(`${c.name}：訪得賢士 ${w.name}`); toast(`訪得 ${w.name}！可於城內登用`);
+    } else if(r<0.60){
+      const it = pick(Object.values(S.items).filter(i=>!i.owner));
+      if(it){ it.owner=S.playerFaction; c.items.push(it.id); log(`${c.name}：得寶物 ${it.name}`); toast(`得寶物「${it.name}」`); }
+      else { const gold=rint(8,20); c.gold+=gold; toast(`拾得金 ${fmt(gold)}`); }
+    } else {
+      const gold = Math.round((8+12*rnd())*(0.8+0.4*g.cha/100));
+      c.gold += gold; log(`${c.name}：${g.name} 探索得金 ${fmt(gold)}`); toast(`得金 ${fmt(gold)}`);
+    }
+  }
+  UI.pick=null; renderCityModal(); render();
+}
+function recruitChance(env, obj){
+  const d = Math.min(Math.abs(env.affinity-obj.affinity), 100-Math.abs(env.affinity-obj.affinity));
+  const prox = 1 - d/50;
+  let p = 0.10 + 0.30*prox + 0.20*(env.cha-50)/50 + 0.15*(S.factions[S.playerFaction].fame-50)/50
+        + 0.10*(1-obj.loyalty/100);
+  const tm = {benevolent:-0.15, proud:-0.10, treacherous:0.15, noble:0.05, wise:0.0};
+  p += tm[obj.trait]||0;
+  if(obj.faction && obj.faction!==S.playerFaction) p -= 0.05;
+  return clamp(p, 0.03, 0.90);
+}
+function execRecruit(targetId){
+  const c=S.cities[UI.cityId];
+  const cands = Object.values(S.generals).filter(g=>g.city===c.id && !g.isLord);
+  const obj = S.generals[targetId];
+  const envs = gensIn(c.id,S.playerFaction);
+  if(!envs.length){ toast("城中無將可往"); return; }
+  if(!spendAP()) return;
+  const env = envs.sort((a,b)=>b.cha-a.cha)[0];
+  env.stamina = Math.max(0, env.stamina-10);
+  const p = recruitChance(env, obj);
+  if(chance(p)){
+    const d = Math.min(Math.abs(env.affinity-obj.affinity), 100-Math.abs(env.affinity-obj.affinity));
+    obj.faction = S.playerFaction; obj.prisoner=false; obj.loyalty = clamp(60+20*(1-d/50)+(obj.trait==="noble"?10:0),0,100);
+    obj.factionName = factionName(S.playerFaction);
+    log(`登用成功：${obj.name} 歸順 ${factionName(S.playerFaction)}`);
+    toast(`${obj.name} 願效犬馬之勞！`);
+  } else {
+    obj.loyalty = clamp(obj.loyalty+3,0,100);
+    log(`登用失敗：${obj.name} 婉拒（成功率 ${Math.round(p*100)}%）`);
+    toast(`${obj.name} 婉言相拒`);
+  }
+  UI.pick=null; renderCityModal(); render();
+}
+function execReward(gid){
+  const c=S.cities[UI.cityId], g=S.generals[gid];
+  if(c.gold<20){ toast("金不足"); return; }
+  if(!spendAP()) return;
+  c.gold-=20; const d=rint(6,12); g.loyalty=clamp(g.loyalty+d,0,100);
+  log(`${c.name}：褒賞 ${g.name}，忠誠 +${d}`); toast(`${g.name} 忠誠 +${d}`);
+  UI.pick=null; renderCityModal(); render();
+}
+function appoint(kind){
+  const c=S.cities[UI.cityId], f=S.factions[S.playerFaction];
+  const gs = gensIn(c.id, S.playerFaction).sort((a,b)=> kind==="advisor"? b.int-a.int : b.lead-a.lead);
+  if(!gs.length){ toast("城中無將"); return; }
+  if(kind==="advisor"){
+    if(S.generals[f.advisor]) S.generals[f.advisor].advisor=false;
+    f.advisor = gs[0].id; gs[0].advisor=true;
+    log(`任命 ${gs[0].name} 為軍師`); toast(`${gs[0].name} 任軍師`);
+  } else {
+    if(c.governor && S.generals[c.governor]) S.generals[c.governor].governor=false;
+    c.governor = gs[0].id; gs[0].governor=true;
+    log(`任命 ${gs[0].name} 為 ${c.name} 太守`); toast(`${gs[0].name} 任太守`);
+  }
+  renderCityModal(); render();
+}
+function prisonerAct(id, what){
+  const g=S.generals[id];
+  if(what==="hire"){ execRecruit(id); return; }
+  if(what==="free"){
+    g.prisoner=false; g.faction=""; g.city=S.cities[UI.cityId].id;
+    log(`釋放 ${g.name}`); toast(`${g.name} 已釋放`);
+  } else {
+    g.prisoner=false; g.faction=""; g.city=""; g.dead=true;
+    S.factions[S.playerFaction].fame = clamp(S.factions[S.playerFaction].fame-6,0,100);
+    S.cities[UI.cityId].order = clamp(S.cities[UI.cityId].order-5,0,100);
+    log(`處斬 ${g.name}`); toast(`${g.name} 已處斬（名聲下降）`);
+  }
+  renderCityModal(); render();
+}
+
+/* ---------- 軍事 ---------- */
+function militaryHTML(c){
+  if (UI.pick && UI.pick.mil) {
+    const body = UI.pick.mil==="train"
+      ? `<div class="tiny" style="color:var(--gold2);margin-bottom:6px">訓練 — 選擇武將（體力 15）</div>
+         ${genPicker(null, gensIn(c.id,S.playerFaction).map(g=>g.id),"訓練度 +3~7")}`
+      : `<div class="tiny" style="color:var(--gold2);margin-bottom:6px">調動 — 選擇武將</div>
+         ${genPicker(null, gensIn(c.id,S.playerFaction).map(g=>g.id),"調往相鄰我方城池")}`;
+    return `<div class="cbodyrow" style="display:flex;gap:12px">${cityStatCol(c)}<div style="flex:1">${body}
+      <button class="btn sm" data-act="pickCancel">返回</button></div></div>`;
+  }
+  const cap = c.pop*B.troopPopCap;
+  return `<div class="cbodyrow" style="display:flex;gap:12px">${cityStatCol(c)}
+    <div style="flex:1">
+      <div class="tiny" style="color:var(--gold2)">徵兵　（2 金 / 千兵；上限 人口×${Math.round(B.troopPopCap*100)}% = ${fmt(cap)}）</div>
+      <div style="display:flex;gap:4px;margin-top:4px">
+        <button class="btn sm" data-act="draft" data-arg="5" ${S.ap>0?"":"disabled"}>+5千</button>
+        <button class="btn sm" data-act="draft" data-arg="10" ${S.ap>0?"":"disabled"}>+1萬</button>
+        <button class="btn sm" data-act="draft" data-arg="20" ${S.ap>0?"":"disabled"}>+2萬</button>
+      </div>
+      <div class="hr"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+        <button class="btn" data-act="pickMil" data-arg="train" ${S.ap>0?"":"disabled"} style="text-align:left;padding:8px">
+          <b>訓練</b><br><span class="tiny">升訓練度、士氣</span></button>
+        <button class="btn" data-act="pickMil" data-arg="move" ${S.ap>0?"":"disabled"} style="text-align:left;padding:8px">
+          <b>調動</b><br><span class="tiny">武將移防相鄰城</span></button>
+        <button class="btn" data-act="supply" ${S.ap>0?"":"disabled"} style="text-align:left;padding:8px">
+          <b>輸送</b><br><span class="tiny">金/糧/兵 運往鄰城</span></button>
+        <button class="btn gold" data-act="marchMenu">出征</button>
+      </div>
+      <div class="hr"></div>
+      <div class="tiny">相鄰城池：${neighbors(c).map(n=>`${n.name}（${factionName(n.owner)}·兵${fmt(n.troops)}）`).join("、")}</div>
+    </div></div>`;
+}
+function execDraft(units){
+  const c=S.cities[UI.cityId];
+  const cap=c.pop*B.troopPopCap;
+  if(c.troops+units>cap){ toast("人口不足，徵兵已達上限"); return; }
+  const cost=units*B.troopGold;
+  if(c.gold<cost){ toast("金不足"); return; }
+  if(!spendAP()) return;
+  c.gold-=cost; c.pop=Math.max(8,c.pop-units*0.5);
+  const old=c.troops;
+  c.train=Math.round((c.train*old+20*units)/(old+units));
+  c.troops+=units; c.morale=Math.min(100,c.morale+3);
+  c.order=clamp(c.order-units*B.troopOrderLoss,0,100);
+  log(`${c.name}：徵兵 ${fmt(units)}，費金 ${fmt(cost)}`);
+  toast(`徵兵 ${fmt(units)} 完成`);
+  renderCityModal(); render();
+}
+function execTrain(gid){
+  const c=S.cities[UI.cityId], g=S.generals[gid];
+  if(!staminaOK(g,B.trainStamina)) return;
+  if(!spendAP()) return;
+  g.stamina-=B.trainStamina;
+  const d=Math.round((B.trainBase+4*g.lead/100)*rand(0.9,1.1));
+  c.train=clamp(c.train+d,0,100); c.morale=clamp(c.morale+5,0,100);
+  log(`${c.name}：${g.name} 練兵，訓練 +${d}`);
+  toast(`訓練 +${d}`);
+  UI.pick=null; renderCityModal(); render();
+}
+function execMove(gid){
+  const c=S.cities[UI.cityId], g=S.generals[gid];
+  const dests = neighbors(c).filter(n=>n.owner===S.playerFaction);
+  if(!dests.length){ toast("無相鄰我方城池"); return; }
+  if(!spendAP()) return;
+  openModal(`<div class="tiny">調動 ${g.name} 前往</div>
+    ${dests.map(d=>`<div class="pcard" data-act="moveTo" data-arg="${g.id}:${d.id}" style="margin-top:6px">
+      <div class="st">${d.name} · 兵 ${fmt(d.troops)} · 太守 ${S.generals[d.governor]?S.generals[d.governor].name:"—"}</div></div>`).join("")}`, "調 動");
+  UI.pick=null;
+}
+function execMoveTo(arg){
+  const [gid,did]=arg.split(":");
+  const g=S.generals[gid], dest=S.cities[did];
+  g.city=did; g.stamina=Math.max(0,g.stamina-20);
+  log(`${g.name} 調往 ${dest.name}`);
+  toast(`${g.name} 已至 ${dest.name}`);
+  closeModal(); openCity(UI.cityId); render();
+}
+function supplyMenu(){
+  const c=S.cities[UI.cityId];
+  const dests = neighbors(c).filter(n=>n.owner===S.playerFaction);
+  if(!dests.length){ toast("無相鄰我方城池"); return; }
+  openModal(`<div class="tiny">輸送目的地（損耗 5%）</div>
+    ${dests.map(d=>`<div class="pcard" data-act="supplyTo" data-arg="${d.id}" style="margin-top:6px">
+      <div class="st">${d.name} · 金 ${fmt(d.gold)} 糧 ${fmt(d.food)} 兵 ${fmt(d.troops)}</div></div>`).join("")}`, "輸 送");
+}
+function execSupply(destId){
+  const c=S.cities[UI.cityId], d=S.cities[destId];
+  if(!spendAP()){ return; }
+  const g1=Math.round(c.gold*0.3), f1=Math.round(c.food*0.3), t1=Math.round(c.troops*0.2);
+  c.gold-=g1; c.food-=f1; c.troops-=t1;
+  d.gold+=Math.round(g1*0.95); d.food+=Math.round(f1*0.95); d.troops+=Math.round(t1*0.95);
+  log(`${c.name} → ${d.name}：金 ${fmt(g1)}、糧 ${fmt(f1)}、兵 ${fmt(t1)}`);
+  toast(`已輸送 30% 金糧、20% 兵力`);
+  closeModal(); openCity(UI.cityId); render();
+}
+
+/* ---------- 出征 ---------- */
+function marchMenu(fromId){
+  const from = S.cities[fromId||UI.cityId];
+  const targets = neighbors(from).filter(n=>hostile(n,from));
+  if(!targets.length){ toast("四鄰無敵城可攻"); return; }
+  if(from.troops<2){ toast("兵力不足"); return; }
+  openModal(`<div class="tiny">${from.name} 出征 — 選擇目標</div>
+    ${targets.map(t=>`<div class="pcard" data-act="marchPrep" data-arg="${from.id}:${t.id}" style="margin-top:6px">
+      ${generateCartoonPortrait(S.generals[t.governor]||GENERALS[0],40)}
+      <div style="flex:1"><div class="nm">${t.name} <span class="tiny" style="color:${facColor(t.owner)}">${factionName(t.owner)}</span></div>
+      <div class="st">兵 ${fmt(t.troops)} · 訓練 ${t.train} · 士氣 ${t.morale} · 城牆 ${Math.round(t.wall).toLocaleString()}${t.flags&&t.flags.openGate?'<span style="color:#c8a6ff"> · 內應潛伏</span>':''}</div></div></div>`).join("")}`, "出 征");
+}
+function marchPrep(arg){
+  const [fid,tid]=arg.split(":");
+  const top=gensIn(fid,S.playerFaction).sort((a,b)=>b.lead-a.lead)[0];
+  UI.march={from:fid,to:tid,gens:top?[top.id]:[],tp:0.7,fp:0.6,auto:false};
+  renderMarch();
+}
+function renderMarch(){
+  const m=UI.march, from=S.cities[m.from], to=S.cities[m.to];
+  const gs=gensIn(m.from,S.playerFaction);
+  const sel = m.gens;
+  const troops = Math.round(from.troops*m.tp);
+  const food = Math.round(from.food*m.fp);
+  openModal(`
+    <div class="marchrow" style="display:flex;gap:14px">
+      <div class="marchlist" style="width:300px">
+        <div class="tiny" style="color:var(--gold2)">出征武將（最多 5，首位為總大將）</div>
+        ${gs.map(g=>`<div class="pcard" data-act="togGen" data-arg="${g.id}" style="margin-top:5px;border-color:${sel.includes(g.id)?"#e8c86a":"#35507f"}">
+          ${generateCartoonPortrait(g,38)}
+          <div style="flex:1"><div class="nm">${sel.includes(g.id)?"◈ ":""}${g.name}</div>
+          <div class="st">統${g.lead} 武${g.str} 智${g.int} · 體力 ${Math.round(g.stamina)}</div></div></div>`).join("")}
+      </div>
+      <div class="marchset" style="flex:1;font-size:13px">
+        <div class="tiny">目標：<span class="hl">${to.name}</span>（${factionName(to.owner)}）　兵 ${fmt(to.troops)}　訓練 ${to.train}</div>
+        ${to.flags&&to.flags.openGate?`<div class="tiny" style="color:#c8a6ff">※ 城中有內應接應，開戰時城門虛弱，或有守將倒戈。</div>`:""}
+        <div class="hr"></div>
+        <div class="tiny">攜帶兵力　<span class="hl">${fmt(troops)}</span> / 城內 ${fmt(from.troops)}</div>
+        <div style="display:flex;gap:4px;margin:4px 0 10px">
+          ${[["0.3","30%"],["0.5","50%"],["0.7","70%"],["1","全軍"]].map(p=>
+            `<button class="btn sm ${Math.abs(m.tp-+p[0])<0.01?"gold":""}" data-act="togTroops" data-arg="${p[0]}">${p[1]}</button>`).join("")}
+        </div>
+        <div class="tiny">攜帶糧草　<span class="hl">${fmt(food)}</span> / 城中 ${fmt(from.food)}</div>
+        <div style="display:flex;gap:4px;margin:4px 0 10px">
+          ${[["0.3","30%"],["0.5","50%"],["0.7","70%"],["1","全部"]].map(p=>
+            `<button class="btn sm ${Math.abs(m.fp-+p[0])<0.01?"gold":""}" data-act="togFood" data-arg="${p[0]}">${p[1]}</button>`).join("")}
+        </div>
+        <div class="tiny">每日耗糧 ≈ ${fmt(troops*B.foodPerKiloDay)}，可支撐 ${troops>0?Math.floor(food/(troops*B.foodPerKiloDay)):0} 日（戰場 30 日）。</div>
+        <div class="hr"></div>
+        <div class="tiny">作戰方式</div>
+        <div style="display:flex;gap:6px;margin-top:4px">
+          <button class="btn sm ${m.auto?"":"gold"}" data-act="togAuto">親自指揮</button>
+          <button class="btn sm ${m.auto?"gold":""}" data-act="togAuto">委任作戰</button>
+        </div>
+        <div class="tiny" style="margin-top:4px;color:${m.auto?"#e8c86a":"#9fb0cc"}">${m.auto?"委任：諸將自行進退、用計、攻門，主公只觀戰（可加速）。":"親自：逐部下達移動、攻擊、計謀與單挑指令。"}</div>
+        <div class="hr"></div>
+        <div class="tiny">※ 選將後按「出發」。敗則折兵、勝則取城。</div>
+        <div style="margin-top:12px;display:flex;gap:8px">
+          <button class="btn gold" data-act="goBattle" ${sel.length&&troops>0&&food>0?"":"disabled"}>出 發 ▶</button>
+          <button class="btn sm" data-act="closeModal">取消</button>
+        </div>
+      </div>
+    </div>`, "出 征 編 成");
+}
+function goBattle(){
+  const m=UI.march, from=S.cities[m.from], to=S.cities[m.to];
+  if(!m.gens.length){ toast("未選武將"); return; }
+  if(!spendAP()) return;
+  const troops=Math.round(from.troops*m.tp), food=Math.round(from.food*m.fp);
+  from.troops-=troops; from.food-=food;
+  from.train=Math.max(40,from.train-2);
+  closeModal(); sfx("march");
+  startBattle({ cityId:to.id, atk:S.playerFaction, def:to.owner,
+    gens:m.gens, troops, food, from:m.from, playerSide:"A", auto:!!m.auto });
+}
+function execTogGen(gid){
+  const m=UI.march;
+  if(m.gens.includes(gid)) m.gens=m.gens.filter(x=>x!==gid);
+  else if(m.gens.length<5) m.gens.push(gid);
+  else toast("最多 5 名武將");
+  renderMarch();
+}
+
+/* ---------- 外交 ---------- */
+function spyNames(f){
+  return f.cities.map(id=>S.cities[id]).filter(c=>c&&c.flags&&c.flags.openGate).map(c=>c.name);
+}
+function diploHTML(c){
+  const others = Object.values(S.factions).filter(f=>f.id!==S.playerFaction && f.cities.length);
+  return `<div class="cbodyrow" style="display:flex;gap:12px">${cityStatCol(c)}
+    <div style="flex:1">
+      <div class="tiny" style="color:var(--gold2)">外交對象</div>
+      ${others.map(f=>`<div class="pcard" style="cursor:default">
+        <div style="flex:1">
+          <div class="nm" style="color:${f.color}">${f.name} <span class="tiny">城 ${f.cities.length} · 名聲 ${Math.round(f.fame)}</span>
+            ${spyNames(f).length?`<span class="tiny" style="color:#c8a6ff"> · 內應 ${spyNames(f).join("、")}</span>`:""}</div>
+          <div style="display:flex;gap:4px;margin-top:6px;flex-wrap:wrap">
+            <button class="btn sm" data-act="diplo" data-arg="${f.id}:ally">同盟(30金)</button>
+            <button class="btn sm" data-act="diplo" data-arg="${f.id}:truce">停戰(20金)</button>
+            <button class="btn sm" data-act="diplo" data-arg="${f.id}:gift">贈送(20金)</button>
+            <button class="btn sm" data-act="diplo" data-arg="${f.id}:sow">離間(25金)</button>
+            <button class="btn sm" data-act="diplo" data-arg="${f.id}:rumor">流言(15金)</button>
+            <button class="btn sm red" data-act="diplo" data-arg="${f.id}:ambush">埋伏(30金)</button>
+          </div>
+        </div></div>`).join("")}
+      <div class="hr"></div>
+      <div class="tiny">※ 成功率受 名聲、使者智力、相性、金錢 影響；失敗則金不退、關係下降。<br>
+      ※ 離間可削敵將忠誠，低忠者或掛印而去；流言動搖民心、士氣與逃兵；埋伏成功後，攻城時城門耐久大減。</div>
+    </div></div>`;
+}
+function execDiplo(arg){
+  const [tid,kind]=arg.split(":");
+  const me=S.factions[S.playerFaction], them=S.factions[tid];
+  const cap=capital(S.playerFaction);
+  const cost={ally:30,truce:20,gift:20,sow:25,rumor:15,ambush:30}[kind]||0;
+  const cands = gensIn(cap.id,S.playerFaction).sort((a,b)=>b.int-a.int);
+  const env = cands[0];
+  if(cap.gold<cost){ toast("國庫金不足"); return; }
+  if(!spendAP()) return;
+  cap.gold-=cost;
+  const p = clamp(0.25 + 0.35*(env?env.int/100:0.2) + 0.25*(me.fame-them.fame)/100 + 0.15*(cap.comm/100), 0.05, 0.9);
+  if(kind==="ally"||kind==="truce"){
+    if(chance(p)){ if(kind==="ally"){ me.ally[tid]=true; them.ally[S.playerFaction]=true; log(`與 ${them.name} 結盟`); toast("同盟成立"); }
+      else { me.truce[tid]=3; them.truce[S.playerFaction]=3; log(`與 ${them.name} 停戰三月`); toast("停戰成立"); } }
+    else { me.fame=clamp(me.fame-2,0,100); toast("對方婉拒"); }
+  }
+  else if(kind==="gift"){
+    me.fame=clamp(me.fame+3,0,100); them.fame=clamp(them.fame+1,0,100);
+    log(`贈禮於 ${them.name}`); toast("贈禮已成，名聲 +3");
+  }
+  else if(kind==="sow"){
+    const city = them.cities.map(c=>S.cities[c]).sort((a,b)=>b.troops-a.troops)[0];
+    const gs = gensIn(city.id, tid).filter(g=>!g.isLord).sort((a,b)=>b.str-a.str);
+    if(!gs.length){ toast("該城無可離間之將"); }
+    else if(chance(p)){
+      const g=gs[0];
+      g.loyalty=clamp(g.loyalty-18,0,100);
+      log(`${env?env.name:""} 離間 ${g.name}（忠誠 ${g.loyalty}）`);
+      toast(`${g.name} 心懷異志，忠誠 -18`);
+      if(g.loyalty<=35 && chance(0.35)){
+        g.faction=""; g.prisoner=false;
+        if(city.governor===g.id){ const rest=gensIn(city.id,tid).sort((a,b)=>b.lead-a.lead); city.governor=rest.length?rest[0].id:""; }
+        log(`${g.name} 掛印而去，流落 ${city.name}`);
+        toast(`${g.name} 掛印而去！`); sfx("ok");
+      }
+    } else toast("離間未成");
+  }
+  else if(kind==="rumor"){
+    const city = them.cities.map(c=>S.cities[c]).sort((a,b)=>b.order-a.order)[0];
+    if(chance(p)){
+      city.order=clamp(city.order-14,0,100);
+      city.morale=clamp(city.morale-8,0,100);
+      city.troops=Math.max(1,Math.round(city.troops*0.97));
+      log(`${city.name} 流言四起，民心 ${Math.round(city.order)}、逃兵漸現`);
+      toast(`${city.name} 民心 -14、士氣 -8`);
+    } else toast("流言未成");
+  }
+  else if(kind==="ambush"){
+    const city = them.cities.map(c=>S.cities[c])[rint(0,them.cities.length-1)];
+    if(city.flags.openGate){ toast(`${city.name} 已有內應潛伏`); }
+    else if(chance(p*0.8)){
+      city.flags.openGate=true;
+      const dg=gensIn(city.id,null).filter(g=>!g.isLord);
+      dg.forEach(g=>{ g.loyalty=clamp(g.loyalty-12,0,100); });
+      log(`${city.name} 埋下內應，守將忠誠動搖，戰時門戶虛弱`);
+      toast(`${city.name} 內應已伏，守將忠誠 -12`); sfx("ok");
+    }
+    else toast("埋伏失敗");
+  }
+  renderCityModal(); render();
+}
+
+/* =====================================================================
+   §6 BATTLE —— 方格戰場 / 30 日 / 攻城
+   ===================================================================== */
+const TW=22, TH=14; let TILE=36;
+const T={PLAIN:0,FOREST:1,HILL:2,RIVER:3,BRIDGE:4,WALL:5,GATE:6,CITY:7};
+const TCLS=["t-plain","t-forest","t-hill","t-river","t-bridge","t-wall","t-gate","t-city"];
+const DIRS8=[[1,0],[0,1],[-1,0],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]];
+const DIRS4=[[1,0],[0,1],[-1,0],[0,-1]];
+let BT=null;
+
+function traitName(t){ return {brave:"勇猛",reckless:"莽撞",steady:"沉穩",cunning:"狡詐",benevolent:"仁德",
+  proud:"高傲",cruel:"殘暴",noble:"名門",wise:"文雅",treacherous:"野心",elegant:"風雅"}[t]||""; }
+function cp(u){ return 0.50*u.lead + 0.30*u.train + 0.20*u.morale + (u.trait==="brave"?3:0); }
+function unitAt(x,y){ return BT.units.find(u=>!u.dead&&u.x===x&&u.y===y); }
+function passable(x,y,u){
+  if(x<0||y<0||x>=TW||y>=TH) return false;
+  const t=BT.tiles[y][x];
+  if(t===T.WALL) return false;
+  if(t===T.GATE && !BT.open) return false;
+  if(t===T.RIVER) return false;
+  const o=unitAt(x,y);
+  if(o && o!==u) return false;
+  return true;
+}
+function moveCost(t){
+  if(t===T.FOREST) return 2; if(t===T.HILL) return 2; if(t===T.BRIDGE) return 1;
+  if(t===T.CITY) return 1; return 1;
+}
+function reachable(u){
+  const dist={}; const k0=u.x+","+u.y; dist[k0]=0;
+  const q=[[0,u.x,u.y]];
+  while(q.length){
+    q.sort((a,b)=>a[0]-b[0]);
+    const [c,x,y]=q.shift();
+    if(c>dist[x+","+y]+1e-9) continue;
+    for(const [dx,dy] of DIRS8){
+      const nx=x+dx, ny=y+dy;
+      if(!passable(nx,ny,u)) continue;
+      let step = moveCost(BT.tiles[ny][nx]) * (dx&&dy?1.4:1);
+      if(u.type==="cav" && BT.tiles[ny][nx]!==T.FOREST && BT.tiles[ny][nx]!==T.HILL) step*=0.85;
+      const nc=c+step; const k=nx+","+ny;
+      if(nc<=u.mp+1e-9 && (dist[k]===undefined||nc<dist[k])){ dist[k]=nc; q.push([nc,nx,ny]); }
+    }
+  }
+  return dist;
+}
+function genTiles(city){
+  const t=[]; for(let y=0;y<TH;y++){ t.push(new Array(TW).fill(T.PLAIN)); }
+  for(let x=0;x<TW;x++){ t[0][x]=T.CITY; t[1][x]=T.CITY; t[2][x]=T.WALL; }
+  t[2][10]=T.GATE; t[2][11]=T.GATE;
+  if(city.terrain==="河川" || city.terrain==="平原"){
+    for(let x=0;x<TW;x++) t[8][x]=T.RIVER;
+    [3,10,17].forEach(x=>t[8][x]=T.BRIDGE);
+  } else {
+    for(let x=0;x<TW;x++){ if(x>7&&x<15) continue; t[9][x]=T.HILL; }
+  }
+  for(let i=0;i<26;i++){
+    const x=rint(0,TW-1), y=rint(3,7);
+    if(t[y][x]===T.PLAIN) t[y][x]=chance(0.6)?T.FOREST:T.HILL;
+  }
+  for(let i=0;i<14;i++){
+    const x=rint(0,TW-1), y=rint(10,TH-1);
+    if(t[y][x]===T.PLAIN) t[y][x]=T.FOREST;
+  }
+  return t;
+}
+function unitType(g){
+  if(g.weapon==="bow") return "bow";
+  if(g.str>=86) return "cav";
+  return "inf";
+}
+function calcTile(){ const z=(typeof BT!=="undefined"&&BT&&BT.zoom)?BT.zoom:1;
+  return isMob()? Math.round(Math.max(13, (Math.min(innerWidth,720)-14)/TW)*z) : 36; }
+function startBattle(o){
+  TILE=calcTile();
+  const city=S.cities[o.cityId];
+  if(!city) return;
+  BT={ cityId:o.cityId, atk:o.atk, def:o.def, day:1, side:"A", weather:"晴", night:false,
+       food:o.food, units:[], tiles:genTiles(city), gateHp:Math.round(city.gate), open:false,
+       sel:null, bmode:"idle", over:false, playerSide:o.playerSide||"A", log:[], from:o.from||null,
+       autoPlay:!!o.auto, fast:false, zoom:1, domBuilt:false };
+  const ag=o.gens.map(id=>S.generals[id]).filter(Boolean);
+  const per = Math.max(0.4, o.troops/Math.max(1,ag.length));
+  ag.forEach((g,i)=>{
+    BT.units.push({uid:"A"+i, gid:g.id, name:g.name, fac:o.atk, side:"A", x:5+i*3, y:12,
+      troops:Math.round(per*10)/10, train:city.train, morale:clamp(city.morale+ (o.atk===S.playerFaction?0:2),20,100),
+      type:unitType(g), lead:g.lead, str:g.str, int:g.int, trait:g.trait,
+      mp:unitType(g)==="cav"?6:4, acted:false, moved:false, dead:false, stamina:g.stamina});
+  });
+  const dg = gensIn(city.id, o.def).sort((a,b)=>b.lead-a.lead).slice(0,5);
+  const dtroops = city.troops;
+  if(dg.length){
+    const dper = Math.max(0.4, dtroops/dg.length);
+    dg.forEach((g,i)=>{
+      BT.units.push({uid:"D"+i, gid:g.id, name:g.name, fac:o.def, side:"D", x:6+i*2, y:(i%2),
+        troops:Math.round(dper*10)/10, train:city.train, morale:city.morale,
+        type:unitType(g), lead:g.lead, str:g.str, int:g.int, trait:g.trait,
+        mp:unitType(g)==="cav"?6:4, acted:false, moved:false, dead:false, stamina:g.stamina});
+    });
+  }
+  city.flags.besieged=true;
+  BT.domBuilt=false;
+  UI.scr="battle";
+  blog(`${city.name} 之戰：${factionName(o.atk)} 攻 ${factionName(o.def)}`);
+  if(city.flags && city.flags.openGate){
+    BT.gateHp=Math.max(60,Math.round(BT.gateHp*0.45));
+    city.flags.openGate=false;
+    blog("城中有內應接應，門戶虛弱");
+    const turncoat = gensIn(city.id,o.def).filter(g=>!g.isLord).sort((a,b)=>a.loyalty-b.loyalty)[0];
+    const lp = turncoat?turncoat.loyalty:100;
+    const tp = lp<50?0.60:lp<65?0.50:lp<78?0.33:0.15;
+    if(turncoat && chance(tp)){
+      const uu=BT.units.find(x=>x.gid===turncoat.id);
+      if(uu){ uu.dead=true; uu.troops=0; uu.morale=0;
+        BT.open=true; BT.gateHp=0;
+        BT.tiles[2][10]=T.CITY; BT.tiles[2][11]=T.CITY;
+        turncoat.defected=true; turncoat.loyalty=clamp(turncoat.loyalty-30,0,100);
+        blog(`${turncoat.name} 開門迎降，城門大開`);
+        toast(`${turncoat.name} 倒戈獻門！`); sfx("ok");
+      }
+    }
+  }
+  if(!dg.length){ endBattle(true,"城中無將，開城而降"); return; }
+  if(!BT.units.some(u=>u.side==="D"&&!u.dead)){ endBattle(true,"守將倒戈，開城而降"); return; }
+  beginSide();
+}
+function beginSide(){
+  BT.units.forEach(u=>{ if(u.side===BT.side && !u.dead){ u.acted=false; u.moved=false; } });
+  BT.bmode="idle"; BT.sel=null;
+  if(BT.side!==BT.playerSide || BT.autoPlay){ renderBattle(); setTimeout(aiBattleSide, BT.fast?130:380); }
+  else renderBattle();
+}
+
+/* ---------- 動作 ---------- */
+function selectUnit(uid){
+  if(BT.autoPlay){ toast("委任作戰中，主公只觀戰"); return; }
+  const u=BT.units.find(x=>x.uid===uid);
+  if(!u||u.side!==BT.playerSide||u.acted) return;
+  if(u.chaos>0){
+    u.acted=true; blog(`${u.name} 軍中混亂，不能下令`);
+    renderBattle(); afterAction(); return;
+  }
+  BT.sel=uid; BT.bmode="unit"; renderBattle();
+}
+function cmdMove(){
+  const u=selUnit(); if(!u||u.moved) return;
+  BT.bmode="move"; BT.hl=reachable(u); BT.sel=u.uid; renderBattle();
+}
+function doMove(x,y){
+  const u=selUnit(); if(!u) return;
+  if(!BT.hl || BT.hl[x+","+y]===undefined){ return; }
+  u.x=x; u.y=y; u.moved=true; BT.bmode="unit"; BT.hl=null;
+  renderBattle();
+  afterAction();
+}
+function selUnit(){ return BT.units.find(u=>u.uid===BT.sel); }
+function cmdAttackMode(){ BT.bmode="attack"; renderBattle(); }
+function attackFrom(a,d){
+  const flank = BT.units.some(o=>o!==a&&o.side===a.side&&!o.dead&&Math.abs(o.x-d.x)+Math.abs(o.y-d.y)===1) ? 1.35 : 1;
+  const terr = BT.tiles[d.y][d.x]===T.FOREST?0.85:BT.tiles[d.y][d.x]===T.HILL?0.75:BT.tiles[d.y][d.x]===T.CITY?0.9:1;
+  const wm = BT.weather==="雨"?0.85:BT.weather==="雪"?0.8:BT.weather==="霧"?0.8:BT.weather==="陰"?0.95:1;
+  let dmg = a.troops*B.battleK*(cp(a)/Math.max(8,cp(d)))*terr*flank*wm*rand(0.85,1.15);
+  dmg = Math.max(dmg, a.troops*B.battleMin);
+  dmg = Math.round(dmg*100)/100;
+  const before=d.troops;
+  d.troops = Math.round((d.troops-dmg)*100)/100;
+  const moraleLoss = clamp(Math.round(dmg/Math.max(0.4,before)*50),1,18);
+  d.morale = clamp(d.morale-moraleLoss,0,100);
+  fx(d.x,d.y, "-"+Math.round(dmg*1000), "#ff9a7a"); shakeBoard(); sfx("hit");
+  blog(`${a.name} 擊 ${d.name}，折兵 ${Math.round(dmg*1000)}（敵士氣 -${moraleLoss}）`);
+  if(d.troops<=0.05){ d.troops=0; d.dead=true; d.morale=0; blog(`${d.name} 部眾潰散`); }
+  // 反擊
+  if(!d.dead && a.troops>0.1 && Math.abs(a.x-d.x)+Math.abs(a.y-d.y)===1 && d.type!=="bow"){
+    const c = Math.max(d.troops*dmg/a.troops*0.3*rand(0.3,0.6), 0.04);
+    a.troops = Math.max(0.1, Math.round((a.troops-c)*100)/100);
+    fx(a.x,a.y,"-"+Math.round(c*1000),"#ffd27a");
+  }
+  a.acted=true; a.moved=true; BT.sel=null; BT.bmode="idle";
+  afterAction();
+}
+function cmdShoot(){
+  const u=selUnit(); if(!u||u.type!=="bow"||u.moved) return;
+  BT.bmode="shoot"; renderBattle();
+}
+function shootFrom(a,d){
+  const dist=Math.abs(a.x-d.x)+Math.abs(a.y-d.y);
+  const maxR = BT.weather==="霧"?2:3;
+  if(dist<2||dist>maxR){ toast(BT.weather==="霧"?"大霧之中，射程僅 2 格":"射程 2–3 格"); return; }
+  const wm=(BT.weather==="雨"?0.6:BT.weather==="雪"?0.8:BT.weather==="霧"?0.7:1)*(BT.night?0.7:1);
+  let dmg=a.troops*B.battleK*0.65*(cp(a)/Math.max(8,cp(d)))*wm*rand(0.8,1.1);
+  dmg=Math.round(Math.max(dmg,a.troops*B.battleMin)*100)/100;
+  d.troops=Math.round((d.troops-dmg)*100)/100;
+  d.morale=clamp(d.morale-Math.round(dmg/Math.max(0.4,d.troops+dmg)*42),0,100);
+  fx(d.x,d.y,"-"+Math.round(dmg*1000),"#ffcf7a"); shakeBoard();
+  blog(`${a.name} 放箭，傷 ${d.name} ${Math.round(dmg*1000)}`);
+  if(d.troops<=0.05){ d.troops=0; d.dead=true; }
+  a.acted=true; a.moved=true; BT.sel=null; BT.bmode="idle"; afterAction();
+}
+function cmdFire(){
+  const u=selUnit(); if(!u) return; BT.bmode="fire"; renderBattle();
+}
+function fireAt(tx,ty){
+  const u=selUnit(); if(!u) return;
+  const dist=Math.abs(u.x-tx)+Math.abs(u.y-ty);
+  if(dist<1||dist>3){ toast("火計距離 1–3"); return; }
+  if(BT.tiles[ty][tx]!==T.FOREST && BT.tiles[ty][tx]!==T.PLAIN){ toast("此處不可燃"); return; }
+  const tgt=unitAt(tx,ty);
+  let p=0.35+0.45*u.int/100-(BT.weather==="雨"||BT.weather==="雪"?0.15:0);
+  if(!tgt) p*=0.6;
+  if(BT.night) p+=0.10;
+  if(BT.weather==="霧") p-=0.05;
+  if(chance(p)){
+    BT.tiles[ty][tx]=T.FOREST; flick(tx,ty);
+    if(tgt){
+      const dmg=Math.round(tgt.troops*0.04*(1+u.int/200)*100)/100;
+      tgt.troops=Math.max(0.05,Math.round((tgt.troops-dmg)*100)/100);
+      tgt.morale=clamp(tgt.morale-15,0,100); tgt.chaos=2;
+      fx(tx,ty,"-"+Math.round(dmg*1000)+" 混亂","#ffb066");
+      blog(`${u.name} 火計命中 ${tgt.name}，折兵 ${Math.round(dmg*1000)}，軍陣大亂`);
+    } else blog(`${u.name} 縱火於野，煙焰蔽空`);
+  } else blog(`${u.name} 火計未成`);
+  u.acted=true; u.moved=true; BT.sel=null; BT.bmode="idle"; afterAction(true);
+}
+function targetHL(u,min,max,filter){
+  const hl={};
+  for(let y=0;y<TH;y++)for(let x=0;x<TW;x++){
+    const d=Math.abs(u.x-x)+Math.abs(u.y-y);
+    if(d<min||d>max) continue;
+    if(filter && !filter(x,y)) continue;
+    hl[x+","+y]=d;
+  }
+  return hl;
+}
+
+/* ---------- 計一：混亂 ---------- */
+function cmdChaos(){
+  const u=selUnit(); if(!u) return;
+  if(u.int<50){ toast("智力不足 50，難施此計"); sfx("deny"); return; }
+  BT.bmode="chaos"; BT.hl=targetHL(u,1,3); renderBattle();
+}
+function applyChaos(u,t){
+  let p=clamp(0.22+0.50*u.int/100-t.int/260+(u.trait==="cunning"?0.08:0),0.08,0.85);
+  if(BT.night) p+=0.06;
+  if(!chance(p)) return false;
+  t.chaos=Math.max(t.chaos||0,2);
+  t.morale=clamp(t.morale-10,0,100);
+  flick(t.x,t.y,"chaosblink");
+  fx(t.x,t.y,"混亂","#c8a6ff"); sfx("deny");
+  blog(`${u.name} 施混亂之計，${t.name} 軍中自相擾亂（指揮失靈）`);
+  return true;
+}
+function chaosAt(tx,ty){
+  const u=selUnit(); if(!u) return;
+  const t=unitAt(tx,ty);
+  if(!t||t.side===u.side){ toast("須指向敵軍"); return; }
+  const d=Math.abs(u.x-tx)+Math.abs(u.y-ty);
+  if(d<1||d>3){ toast("距離 1–3 格"); return; }
+  if(!applyChaos(u,t)){ blog(`${u.name} 混亂之計未成`); toast("計未成"); }
+  u.acted=true; u.moved=true; BT.sel=null; BT.bmode="idle"; BT.hl=null; afterAction(true);
+}
+
+/* ---------- 計二：落石 ---------- */
+function cmdRock(){
+  const u=selUnit(); if(!u) return;
+  if(BT.tiles[u.y][u.x]!==T.HILL){ toast("須立於山地方可落石"); sfx("deny"); return; }
+  if(u.int<45){ toast("智略不足，難算落石之勢"); sfx("deny"); return; }
+  BT.bmode="rock";
+  BT.hl=targetHL(u,1,3,(x,y)=> y>u.y && BT.tiles[y][x]!==T.CITY && BT.tiles[y][x]!==T.WALL);
+  renderBattle();
+}
+function applyRock(u,t){
+  const drop=Math.max(1,t.y-u.y);
+  let dmg=t.troops*(0.045+0.03*Math.min(1,u.int/100))*(1+drop*0.04);
+  dmg=Math.round(Math.max(dmg,0.03)*100)/100;
+  t.troops=Math.max(0,Math.round((t.troops-dmg)*100)/100);
+  t.morale=clamp(t.morale-12,0,100);
+  if(chance(0.35)){ t.chaos=Math.max(t.chaos||0,1); }
+  flick(t.x,t.y,"rockblink"); fx(t.x,t.y,"落石 -"+Math.round(dmg*1000),"#c9d4e2");
+  shakeBoard(); sfx("boom");
+  blog(`${u.name} 推石下擊，${t.name} 折兵 ${Math.round(dmg*1000)}（士氣 -12）`);
+  if(t.troops<=0.05){ t.troops=0; t.dead=true; t.morale=0; blog(`${t.name} 部眾潰散`); }
+  return dmg;
+}
+function rockAt(tx,ty){
+  const u=selUnit(); if(!u) return;
+  const t=unitAt(tx,ty);
+  if(!t||t.side===u.side){ toast("須指向敵軍"); return; }
+  if(ty<=u.y){ toast("須居高臨下"); return; }
+  const d=Math.abs(u.x-tx)+Math.abs(u.y-ty);
+  if(d<1||d>3){ toast("距離 1–3 格"); return; }
+  applyRock(u,t);
+  u.acted=true; u.moved=true; BT.sel=null; BT.bmode="idle"; BT.hl=null; afterAction(true);
+}
+
+/* ---------- 計三：水攻 ---------- */
+function waterReady(u){
+  const near=[[0,1],[0,-1],[1,0],[-1,0]].some(([dx,dy])=>{
+    const x=u.x+dx, y=u.y+dy;
+    return x>=0&&y>=0&&x<TW&&y<TH&&(BT.tiles[y][x]===T.RIVER||BT.tiles[y][x]===T.BRIDGE);
+  });
+  const rainy = BT.weather==="雨"||BT.weather==="雪";
+  const riverCity = S.cities[BT.cityId] && S.cities[BT.cityId].terrain==="河川";
+  return { ok: near && (rainy||riverCity), near, rainy };
+}
+function cmdWater(){
+  const u=selUnit(); if(!u) return;
+  if(u.int<55){ toast("智力不足 55，不能決水"); sfx("deny"); return; }
+  const w=waterReady(u);
+  if(!w.ok){ toast(w.near? "須待天雨，方可決水" : "須立於河畔"); sfx("deny"); return; }
+  BT.bmode="water";
+  BT.hl=targetHL(u,1,3,(x,y)=>BT.tiles[y][x]===T.RIVER||BT.tiles[y][x]===T.BRIDGE);
+  renderBattle();
+}
+function waterAt(tx,ty){
+  const u=selUnit(); if(!u) return;
+  const t=BT.tiles[ty][tx];
+  if(t!==T.RIVER&&t!==T.BRIDGE){ toast("須指向河川或橋樑"); return; }
+  const d=Math.abs(u.x-tx)+Math.abs(u.y-ty);
+  if(d<1||d>3){ toast("距離 1–3 格"); return; }
+  const hit=BT.units.filter(e=>e.side!==u.side&&!e.dead&&Math.abs(e.x-tx)<=1&&Math.abs(e.y-ty)<=1);
+  if(!hit.length){ toast("此處並無敵軍"); return; }
+  const wm=(BT.weather==="雨"||BT.weather==="雪")?1:0.65;
+  let total=0;
+  hit.forEach(e=>{
+    const dmg=Math.round(e.troops*(0.055+0.04*u.int/100)*wm*100)/100;
+    total+=dmg;
+    e.troops=Math.max(0,Math.round((e.troops-dmg)*100)/100);
+    e.morale=clamp(e.morale-8,0,100);
+    e.chaos=Math.max(e.chaos||0,1);
+    fx(e.x,e.y,"水攻 -"+Math.round(dmg*1000),"#7fc4ff");
+    if(e.troops<=0.05){ e.troops=0; e.dead=true; e.morale=0; }
+  });
+  for(let yy=ty-1;yy<=ty+1;yy++)for(let xx=tx-1;xx<=tx+1;xx++){
+    if(xx>=0&&yy>=0&&xx<TW&&yy<TH) flick(xx,yy,"flood");
+  }
+  shakeBoard(); sfx("boom");
+  blog(`${u.name} 決水灌敵，折兵 ${Math.round(total*1000)}，敵陣大亂`);
+  u.acted=true; u.moved=true; BT.sel=null; BT.bmode="idle"; BT.hl=null; afterAction(true);
+}
+
+function cmdSiege(){
+  const u=selUnit(); if(!u||u.moved) return;
+  if(BT.open){ toast("城門已破，逕入城中"); return; }
+  const gates=[{x:10,y:2},{x:11,y:2}];
+  const gate=gates.find(g=>Math.abs(u.x-g.x)+Math.abs(u.y-g.y)===1);
+  if(!gate){ toast("須在城門旁方可撞門"); return; }
+  const dmg=u.troops*45*rand(0.9,1.1);
+  BT.gateHp-=dmg;
+  fx(gate.x,gate.y,"撞門 -"+Math.round(dmg*1000),"#ffd27a"); sfx("boom");
+  blog(`${u.name} 攻門，城門耐久 ${Math.max(0,Math.round(BT.gateHp))}`);
+  if(BT.gateHp<=0){ BT.open=true; BT.tiles[2][10]=T.CITY; BT.tiles[2][11]=T.CITY; blog("城門破！"); }
+  u.acted=true; u.moved=true; BT.sel=null; BT.bmode="idle"; afterAction(true);
+}
+
+function afterAction(noWait){
+  // 勝負
+  const atkAlive=BT.units.filter(u=>u.side==="A"&&!u.dead);
+  const defAlive=BT.units.filter(u=>u.side==="D"&&!u.dead);
+  if(!defAlive.length){ endBattle(true,"守軍尽殁"); return; }
+  if(!atkAlive.length){ endBattle(false,"攻軍尽殁"); return; }
+  const defInCastle=BT.units.some(u=>u.side==="D"&&!u.dead&&u.y<=1);
+  if(atkAlive.some(u=>u.y<=1) && !defInCastle){ endBattle(true,"攻入城中"); return; }
+  const done=BT.units.filter(u=>u.side===BT.side&&!u.dead).every(u=>u.acted);
+  if(done){ if(BT.side==="A"){ BT.side="D"; beginSide(); } else { endDay(); } }
+  else renderBattle();
+}
+function endDay(){
+  BT.day++;
+  if(BT.day>30){ endBattle(false,"三十日已盡，城不能拔"); return; }
+  BT.weather = chance(0.25)?"雨":chance(0.2)?"陰":chance(0.12)?"霧":"晴";
+  if(S.clock.m>=11||S.clock.m<=2){ if(chance(0.3)) BT.weather="雪"; }
+  BT.night = (BT.day%3===0);
+  const atk=BT.units.filter(u=>u.side==="A"&&!u.dead);
+  const totalT=atk.reduce((a,u)=>a+u.troops,0);
+  const wmul = BT.weather==="雪"?1.5:BT.weather==="雨"?1.1:1;
+  BT.food -= totalT*B.foodPerKiloDay*wmul;
+  // 天候對士氣／行軍的實質影響
+  if(BT.weather==="雪"){
+    atk.forEach(u=>{ u.morale=clamp(u.morale-2,0,100); });
+    BT.units.forEach(u=>{ u.mp=(u.type==="cav"?6:4)-(u.type==="inf"?0:1); });
+    blog("風雪交加，糧耗倍增，騎兵難馳");
+  } else if(BT.weather==="雨"){
+    blog("霖雨泥濘，行軍遲滯");
+  } else if(BT.weather==="霧"){
+    BT.units.forEach(u=>{ u.mp=u.type==="cav"?6:4; });
+    blog("大霧鎖野，弓矢難及遠");
+  } else if(BT.weather==="晴"){
+    atk.forEach(u=>{ u.morale=clamp(u.morale+1,0,100); });
+    BT.units.forEach(u=>{ u.mp=u.type==="cav"?6:4; });
+    blog("天朗氣清，士卒稍得喘息");
+  } else {
+    BT.units.forEach(u=>{ u.mp=u.type==="cav"?6:4; });
+  }
+  if(BT.food<=0){ BT.food=0;
+    atk.forEach(u=>{ u.morale=clamp(u.morale-8,0,100); u.troops=Math.max(0.05,Math.round(u.troops*0.98*100)/100); });
+    blog("糧草已盡，士氣低落、逃兵漸增");
+    if(BT.day>25){ endBattle(false,"糧盡兵疲，全軍退還"); return; }
+  }
+  // 混亂恢復
+  BT.units.forEach(u=>{ if(u.chaos>0){ u.chaos--; if(!u.chaos) blog(`${u.name} 重整軍勢`); } });
+  BT.side="A"; beginSide();
+  renderBattle();
+}
+function endBattle(atkWins, reason){
+  BT.over=true;
+  const city=S.cities[BT.cityId];
+  const survivors=BT.units.filter(u=>u.side==="A"&&!u.dead);
+  const defGens=BT.units.filter(u=>u.side==="D");
+  blog(`戰畢：${atkWins?"攻方勝":"守方勝"}（${reason}）`);
+  UI.scr="battle"; renderBattle();
+  setTimeout(()=>{
+    if(atkWins){
+      const tr=survivors.reduce((a,u)=>a+u.troops,0);
+      const oldOwner=city.owner;
+      city.owner=BT.atk; city.troops=Math.max(1,Math.round(tr));
+      city.train=Math.round(survivors.reduce((a,u)=>a+u.train,0)/Math.max(1,survivors.length));
+      city.morale=Math.round(survivors.reduce((a,u)=>a+u.morale,0)/Math.max(1,survivors.length));
+      city.flags.besieged=false;
+      if(!S.factions[BT.atk].cities.includes(city.id)) S.factions[BT.atk].cities.push(city.id);
+      S.factions[oldOwner].cities=S.factions[oldOwner].cities.filter(c=>c!==city.id);
+      S.factions[BT.atk].fame=clamp(S.factions[BT.atk].fame+5,0,100);
+      survivors.forEach(u=>{ const g=S.generals[u.gid]; if(g){ g.city=city.id; g.stamina=clamp(g.stamina-30,0,60);} });
+      defGens.forEach(u=>{ const g=S.generals[u.gid]; if(!g) return;
+        if(g.defected){ g.prisoner=true; g.faction=""; g.city=city.id; g.loyalty=0; delete g.defected; return; }
+        if(chance(g.loyalty<50?0.5:0.25)){ g.prisoner=true; g.faction=""; g.city=city.id; g.loyalty=0; }
+        else { const back=S.factions[BT.def].cities[0]; g.city=back||city.id; }
+      });
+      if(!S.factions[oldOwner].cities.length){ S.factions[oldOwner].alive=false; }
+      log(`${city.name} 陷落，歸 ${factionName(BT.atk)}`);
+      toast(`${city.name} 已下！`); sfx("capture");
+    } else {
+      const tr=survivors.reduce((a,u)=>a+u.troops,0);
+      if(BT.from){ const fc=S.cities[BT.from]; if(fc) fc.troops+=tr; }
+      survivors.forEach(u=>{ const g=S.generals[u.gid]; if(g){ g.city=BT.from||BT.cityId; g.stamina=clamp(g.stamina-25,0,70);} });
+      defGens.forEach(u=>{ const g=S.generals[u.gid]; if(g&&g.defected){ delete g.defected; if(chance(0.5)){ g.prisoner=true; g.faction=""; g.loyalty=0; } else { g.city=city.id; g.loyalty=clamp(g.loyalty,0,100); } } });
+      city.food=Math.max(0, city.food - Math.round(BT.food*0.2));
+      city.flags.besieged=false;
+      log(`${city.name} 攻勢受挫，我軍退還`);
+      toast("攻城失敗，退兵"); sfx("lose");
+    }
+    if(S.factions[BT.def] && !S.factions[BT.def].cities.length) S.factions[BT.def].alive=false;
+    BT=null; UI.scr="map"; S.sel=city.id;
+    saveSlot("sg3.auto");
+    if(S._pendingAdvance){
+      if(S._battleQueue && S._battleQueue.length) openNextBattle();
+      else finishMonth();
+      return;
+    }
+    render();
+  }, 1600);
+}
+
+/* ---------- 繪製 ---------- */
+function renderBattle(){
+  if(!BT) return;
+  if(!BT.domBuilt){
+    TILE=calcTile();
+    if(isMob()){
+      el("app").innerHTML=`<div id="bhud" class="frame"></div>
+        <div class="board frame" id="board" style="width:${TW*TILE}px;height:${TH*TILE+(isMob()?16:0)}px"></div>
+        <div class="bside frame" id="bside"></div>`;
+    } else {
+      el("app").innerHTML=`<div id="bhud" class="frame" style="position:absolute;left:4px;top:4px;width:992px;height:40px;display:flex;align-items:center;gap:12px;padding:0 12px;font-size:13px"></div>
+        <div class="board frame" id="board" style="left:4px;top:48px;width:${TW*TILE}px;height:${TH*TILE}px"></div>
+        <div class="bside frame" id="bside" style="position:absolute;left:800px;top:48px;width:196px;height:${TH*TILE}px;padding:8px;font-size:12px;overflow-y:auto"></div>`;
+    }
+    buildBoard();
+    BT.domBuilt=true;
+  }
+  syncBattle();
+}
+function buildBoard(){
+  const b=el("board");
+  const MOBTOP = isMob()? 16 : 0;
+  let html = MOBTOP? `<div id="bgrid" style="position:absolute;left:0;top:${MOBTOP}px;width:${TW*TILE}px;height:${TH*TILE}px">` : "";
+  for(let y=0;y<TH;y++)for(let x=0;x<TW;x++){
+    const extra = (BT.tiles[y][x]===T.CITY && y<=1 && (x===10||x===11)) ? " t-keep" : "";
+    html+=`<div class="tile ${TCLS[BT.tiles[y][x]]}${extra}" data-tx="${x}" data-ty="${y}" style="left:${x*TILE}px;top:${y*TILE}px;width:${TILE}px;height:${TILE}px"></div>`;
+  }
+  BT.unitEls={};
+  BT.units.forEach(u=>{
+    html+=`<div class="unit" id="u_${u.uid}" data-uid="${u.uid}" style="transform:translate(${u.x*TILE+2}px,${u.y*TILE+2}px);background:${facColor(u.fac)};width:${TILE-4}px;height:${TILE-4}px;border-width:${TILE<24?1:2}px">
+      ${isMob()?`<span class="uname">${u.name.slice(-2)}</span>`:""}<span style="font-size:${isMob()?Math.max(9,Math.round(TILE*0.55)):Math.max(8,Math.round(TILE*0.40))}px;letter-spacing:0;line-height:1">${isMob()?u.name.slice(-1):u.name.slice(-2)}</span><div class="hp"><i></i></div></div>`;
+  });
+  if(MOBTOP) html += `</div>`;
+  b.innerHTML=html;
+  // 記錄元素
+  BT.tileEls={};
+  b.querySelectorAll(".tile").forEach(t=>{ BT.tileEls[t.dataset.tx+","+t.dataset.ty]=t; });
+  BT.units.forEach(u=>{ BT.unitEls[u.uid]=el("u_"+u.uid); });
+}
+function syncBattle(){
+  const b=el("board"); if(!b) return;
+  // tiles
+  for(let y=0;y<TH;y++)for(let x=0;x<TW;x++){
+    const te=BT.tileEls[x+","+y];
+    if(!te) continue;
+    const cls="tile "+TCLS[BT.tiles[y][x]];
+    if(te.className!==cls) te.className=cls;
+    const tmode = BT.bmode==="move"||BT.bmode==="fire"||BT.bmode==="chaos"||BT.bmode==="rock"||BT.bmode==="water";
+    const hl = BT.hl && BT.hl[x+","+y]!==undefined && tmode;
+    te.style.boxShadow = hl? (BT.bmode==="move"? "inset 0 0 0 2px #e8c86a66, inset 0 0 10px #e8c86a33" : "inset 0 0 0 2px #ff9a7a88, inset 0 0 10px #ff9a7a33") : "";
+    te.style.opacity = (BT.hl && tmode && !hl && BT.bmode==="move")? "0.75" : "";
+  }
+  // units
+  BT.units.forEach(u=>{
+    const ue=BT.unitEls[u.uid]; if(!ue) return;
+    ue.style.transform=`translate(${u.x*TILE+2}px,${u.y*TILE+2}px)`;
+    ue.style.background=facColor(u.fac);
+    ue.classList.toggle("dead",u.dead);
+    ue.classList.toggle("sel",BT.sel===u.uid);
+    ue.classList.toggle("acted",u.acted&&!u.dead);
+    ue.classList.toggle("chaos",!!u.chaos&&!u.dead);
+    const hp=ue.querySelector(".hp i"); if(hp) hp.style.width=clamp(u.troops/8*100,3,100)+"%";
+  });
+  // hud
+  el("bhud").innerHTML=`
+    <span style="color:var(--gold2)">${S.cities[BT.cityId].name} 之戰</span>
+    <span>第 <b class="hl">${BT.day}</b> / 30 日</span>
+    <span>${BT.night?"夜":"晝"} · ${BT.weather}${BT.weather==="雪"?'<span class="tiny" style="color:#9fc4e8">·糧耗1.5×</span>':BT.weather==="霧"?'<span class="tiny" style="color:#9fc4e8">·弓2格</span>':BT.weather==="雨"?'<span class="tiny" style="color:#9fc4e8">·火計難</span>':""}</span>
+    <span>糧 <b class="hl">${fmt(Math.max(0,BT.food))}</b></span>
+    <span>${BT.autoPlay?'<b style="color:#e8c86a">委任</b> · ':""}${BT.side===BT.playerSide?"<b style='color:#8fd0a0'>我方行動</b>":"敵軍行動"}</span>
+    <span class="tiny">城門 ${BT.open?"已破":Math.max(0,Math.round(BT.gateHp))}</span>
+    ${isMob()?"":'<div style="flex:1"></div>'}
+    ${BT.autoPlay?`<button class="btn sm" data-act="bFast">${BT.fast?"正常速度":"加速 ×2"}</button>`:""}
+    ${isMob()?`<button class="btn sm" data-act="bZoom">${BT.zoom>=1.8?"復原":BT.zoom>=1.4?"再放大":"放大棋盤"}</button>`:""}
+    <button class="btn sm" data-act="bRetreat">撤退</button>`;
+  el("bside").innerHTML=sideBattleHTML();
+}
+function sideBattleHTML(){
+  if(BT && BT.autoPlay){
+    const aliveA=BT.units.filter(x=>x.side==="A"&&!x.dead).length;
+    const aliveD=BT.units.filter(x=>x.side==="D"&&!x.dead).length;
+    return `<div style="border:1px solid #e8c86a55;padding:8px;margin-bottom:8px;background:#0a1936">
+        <div style="color:var(--gold2);letter-spacing:2px;font-size:15px">委 任 作 戰</div>
+        <div class="tiny" style="margin-top:4px">諸將依形勢自行進退、用計、攻門，主公不插手。</div>
+        <div class="tiny" style="margin-top:6px">我軍 <b class="hl">${aliveA}</b> 部　敵軍 <b class="hl">${aliveD}</b> 部　第 <b class="hl">${BT.day}</b> / 30 日</div>
+      </div>
+      <button class="btn sm" data-act="bFast">${BT.fast?"恢復正常速度":"加速 ×2"}</button>
+      <div class="hr"></div>
+      ${BT.log.slice(-10).reverse().map(l=>`<div class="tiny">· ${l}</div>`).join("")}`;
+  }
+  const u=selUnit();
+  const cmds = u? `
+    <div style="border:1px solid #35507f;padding:6px;margin-bottom:6px">
+      <div class="nm" style="color:var(--gold2)">${u.name}</div>
+      <div class="tiny">兵 ${fmt(u.troops)} · 訓練 ${u.train} · 士氣 ${u.morale}</div>
+      <div class="tiny">${u.type==="cav"?"騎兵":u.type==="bow"?"弓兵":"步兵"} · 移動 ${u.mp}${u.chaos>0?` · <span style="color:#c8a6ff">混亂 ${u.chaos} 日</span>`:""}</div>
+    </div>
+    <div class="cmds" style="display:flex;flex-direction:column;gap:4px">
+      <button class="btn sm" data-act="bMove" ${u.moved?"disabled":""}>移動</button>
+      <button class="btn sm" data-act="bAttack">攻擊（相鄰）</button>
+      ${u.type==="bow"?`<button class="btn sm" data-act="bShoot" ${u.moved?"disabled":""}>射擊（2–3格）</button>`:""}
+      <button class="btn sm" data-act="bFire">火計（1–3格）</button>
+      <button class="btn sm" data-act="bChaos" ${u.int<50?"disabled":""}>混亂（智50·1–3格）</button>
+      <button class="btn sm" data-act="bRock" ${(u.int<45||BT.tiles[u.y][u.x]!==T.HILL)?"disabled":""}>落石（山地居高）</button>
+      <button class="btn sm" data-act="bWater" ${(u.int<55||!waterReady(u).ok)?"disabled":""}>水攻（河畔決水）</button>
+      <button class="btn sm" data-act="bSiege" ${u.moved?"disabled":""}>攻城門</button>
+      <button class="btn sm" data-act="bWait">待命</button>
+      <button class="btn sm red" data-act="bDuel">發起單挑</button>
+    </div>` : `<div class="tiny" style="margin-bottom:8px">點選我方部隊下達指令。</div>`;
+  const logHtml = BT.log.slice(-8).reverse().map(l=>`<div class="tiny">· ${l}</div>`).join("");
+  return `${cmds}<div class="hr"></div>${logHtml}`;
+}
+function fx(x,y,text,color){
+  const b=el("board"); if(!b) return;
+  const d=document.createElement("div");
+  d.className="fxfloat"; d.textContent=text; d.style.color=color||"#ff9a7a";
+  d.style.left=(x*TILE)+"px"; d.style.top=(y*TILE-6+(isMob()?16:0))+"px";
+  b.appendChild(d); setTimeout(()=>d.remove(),950);
+}
+function shakeBoard(){ const b=el("board"); if(!b) return; b.classList.remove("shake"); void b.offsetWidth; b.classList.add("shake"); setTimeout(()=>b.classList.remove("shake"),380); }
+function flick(x,y,cls){
+  const te=BT.tileEls[x+","+y]; if(!te) return;
+  const c=cls||"blink";
+  te.classList.add(c); setTimeout(()=>te.classList.remove(c),1400);
+}
+function blog(m){ BT.log.push(m); if(BT.log.length>40) BT.log.shift(); }
+
+/* =====================================================================
+   §7 DUEL —— 單挑
+   ===================================================================== */
+let DUEL=null;
+function hpmax(g){ return Math.round(B.duelHP + g.str*B.duelHPScale); }
+function startDuel(gA, gB, ctx){
+  const A=S.generals[gA], Bd=S.generals[gB];
+  if(!A||!Bd) return;
+  DUEL={ a:{g:A,hp:hpmax(A),max:hpmax(A),rage:0}, b:{g:Bd,hp:hpmax(Bd),max:hpmax(Bd),rage:0},
+         turn:"a", over:false, log:[], ctx:ctx||{}, waiting:false };
+  DUEL.log.push(`「${Bd.name}！可敢與我一戰？」`);
+  UI.scr="duel"; renderDuel();
+}
+function renderDuel(){
+  if(!DUEL) return;
+  const d=DUEL, a=d.a, b=d.b;
+  const hpPct=x=>clamp(x.hp/x.max*100,0,100).toFixed(1);
+  const btns = d.over ? `<button class="btn gold" data-act="duelEnd">收 兵</button>` : `
+    <button class="btn" data-act="duelAct" data-arg="slash">斬 擊</button>
+    <button class="btn" data-act="duelAct" data-arg="heavy">全力猛攻</button>
+    <button class="btn" data-act="duelAct" data-arg="guard">防禦反擊</button>
+    <button class="btn ${a.rage>=100?"gold ultready":""}" data-act="duelAct" data-arg="ult" ${a.rage>=100?"":"disabled"}>必殺一擊</button>
+    <button class="btn sm red" data-act="duelAct" data-arg="flee">撤 退</button>`;
+  const mob=isMob();
+  const col=(side,st,oc)=>{
+    const pct=clamp(st.hp/st.max*100,0,100).toFixed(1);
+    return `<div class="dcol ${side}">
+      <div class="dp" id="dp${side}">${generateCartoonPortrait(st.g,168)}</div>
+      <div class="mname">${st.g.name}</div>
+      <div class="mbar">
+        <div class="lab"><span>體力 ${Math.max(0,Math.round(st.hp))} / ${st.max}</span><span>怒氣 ${Math.round(st.rage)}%</span></div>
+        <div class="bar"><i style="width:${pct}%;background:${oc}"></i></div>
+        <div class="bar" style="height:6px;margin-top:3px"><i style="width:${st.rage}%;background:#e8c86a"></i></div>
+      </div>
+    </div>`;
+  };
+  if(mob){
+    el("app").innerHTML=`<div class="duel mob">
+      <div class="dstage">${col("a",a,"#cf5a48")}${col("b",b,"#5a8acf")}</div>
+      <div class="narr">${d.log.slice(-3).join("<br>")}</div>
+      <svg class="slash" id="dslash" viewBox="0 0 340 340">
+        <path d="M20,300 C120,120 220,120 320,40" stroke="#ffffff" stroke-width="9" fill="none"
+          stroke-dasharray="100%" pathLength="100" style="filter:drop-shadow(0 0 8px #e8c86a)"/>
+      </svg>
+      <div class="dbtns">${btns}</div>
+    </div>`;
+  } else {
+  const ps="",psb="transform:scaleX(-1)";
+  const dnameS=(side)=>`style="left:${side==="a"?"90px":"auto"};right:${side==="b"?"90px":"auto"};width:224px;bottom:228px;font-size:18px"`;
+  const dbarS=(side)=>`style="left:${side==="a"?"110px":"auto"};right:${side==="b"?"110px":"auto"};width:280px;bottom:150px"`;
+  el("app").innerHTML=`<div class="duel">
+    <div class="narr">${d.log.slice(-2).join("<br>")}</div>
+    <div id="dmid" style="position:absolute;left:50%;top:40%;transform:translateX(-50%);font-size:22px;letter-spacing:10px;color:#e8c86a66">一 騎 討</div>
+    <div class="dp left" id="dpa" style="left:90px"><div style="${ps}">${generateCartoonPortrait(a.g,220)}</div></div>
+    <div class="dp right" id="dpb" style="right:90px"><div style="${psb}">${generateCartoonPortrait(b.g,220)}</div></div>
+    <div class="dname" ${dnameS("a")}>${a.g.name}</div>
+    <div class="dname" ${dnameS("b")}>${b.g.name}</div>
+    <div class="dbar" ${dbarS("a")}>
+      <div class="lab"><span>體力 ${Math.max(0,Math.round(a.hp))} / ${a.max}</span><span>怒氣 ${Math.round(a.rage)}%</span></div>
+      <div class="bar"><i style="width:${hpPct(a)}%;background:#cf5a48"></i></div>
+      <div class="bar" style="height:8px"><i style="width:${a.rage}%;background:#e8c86a"></i></div>
+    </div>
+    <div class="dbar" ${dbarS("b")}>
+      <div class="lab"><span>體力 ${Math.max(0,Math.round(b.hp))} / ${b.max}</span><span>怒氣 ${Math.round(b.rage)}%</span></div>
+      <div class="bar"><i style="width:${hpPct(b)}%;background:#5a8acf"></i></div>
+      <div class="bar" style="height:8px"><i style="width:${b.rage}%;background:#e8c86a"></i></div>
+    </div>
+    <svg class="slash" id="dslash" viewBox="0 0 340 340">
+      <path d="M20,300 C120,120 220,120 320,40" stroke="#ffffff" stroke-width="9" fill="none"
+        stroke-dasharray="100%" pathLength="100" style="filter:drop-shadow(0 0 8px #e8c86a)"/>
+    </svg>
+    <div class="dbtns" style="position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:center;gap:8px;flex-wrap:wrap;padding:0 6px">${btns}</div>
+  </div>`;
+  }
+  (d.fx||[]).forEach(f=>{
+    const e=el(f.el); if(!e) return;
+    const cls=Array.isArray(f.cls)?f.cls:[f.cls];
+    cls.forEach(c=>e.classList.add(c));
+    setTimeout(()=>{ const e2=el(f.el); if(e2) cls.forEach(c=>e2.classList.remove(c)); },520);
+  });
+  d.fx=[];
+  (d.floats||[]).forEach(f=>{
+    const host=el(f.el); if(!host) return;
+    const sp=document.createElement("div"); sp.className="dmgfloat";
+    sp.textContent=f.text; sp.style.color=f.color||"#ff8f7a";
+    const duel=document.querySelector(".duel"), wr=duel.getBoundingClientRect(), hr=host.getBoundingClientRect();
+    const k=(wr.width/(duel.offsetWidth||wr.width))||1;
+    sp.style.left=((hr.left-wr.left+hr.width/2)/k)+"px";
+    sp.style.top=((hr.top-wr.top+hr.height*(isMob()?0.46:0.50))/k)+"px";
+    document.querySelector(".duel").appendChild(sp); setTimeout(()=>sp.remove(),1000);
+  });
+  d.floats=[];
+  const hostDuel=document.querySelector(".duel");
+  (d.overlays||[]).forEach(o=>{
+    if(!hostDuel) return;
+    const ov=document.createElement("div"); ov.className=o.cls;
+    if(o.text) ov.textContent=o.text;
+    hostDuel.appendChild(ov); setTimeout(()=>ov.remove(),900);
+  });
+  d.overlays=[];
+  if(d.fallen){ const fe=el("dp"+d.fallen); if(fe) fe.classList.add("fall"); }
+}
+function dnum(a,b){ return Math.round(rand(a,b)); }
+function duelHit(who, dmg, kind){
+  const d=DUEL; const tgt = who==="a" ? d.b : d.a;
+  tgt.hp = Math.max(-1, Math.round((tgt.hp-dmg)*10)/10);
+  tgt.rage = clamp(tgt.rage+6,0,100);
+  const el_id = who==="a" ? "dpb" : "dpa";
+  d.fx=d.fx||[];
+  d.fx.push({el:el_id,cls:"hit"});
+  d.fx.push({el:"dslash",cls:"go"});
+  d.floats=d.floats||[];
+  d.floats.push({el:el_id, text:"-"+Math.round(dmg), color: kind==="ult"?"#ffcf6a":"#ff8f7a"});
+  d.overlays=d.overlays||[];
+  if(kind==="heavy") d.overlays.push({cls:"duelflash"});
+  if(kind==="ult"){
+    d.overlays.push({cls:"duelflash"});
+    d.overlays.push({cls:"ultstamp", text:"必 殺"});
+  }
+  sfx(kind==="ult"?"boom":"slash");
+}
+function duelAct(kind){
+  const d=DUEL; if(d.over||d.waiting) return;
+  const A=d.a, Bd=d.b;
+  const gA=A.g, gB=Bd.g;
+  const lunge=()=>{ d.fx=d.fx||[]; d.fx.push({el:"dpa",cls:"lunge"}); };
+  const narr=s=>{ d.log.push(s); };
+  if(kind==="slash"){
+    lunge();
+    const hit=0.75+0.15*(gA.str-gB.str)/100;
+    if(chance(hit)){
+      let dmg=dnum(6+gA.str*0.18*0.8, 6+gA.str*0.18*1.2), cnt=0;
+      if(Bd.guard){ dmg=Math.round(dmg*(gB.trait==="steady"?0.4:0.55)); Bd.guard=false; cnt=dnum(8+gB.str*0.16,12+gB.str*0.22); }
+      duelHit("a",dmg);
+      narr(`${gA.name} 一刀劈下，${gB.name} 肩頭見血（-${dmg}）`);
+      if(cnt){ duelHit("b",cnt); narr(`${gB.name} 橫刀反撩，${gA.name} 反受 ${cnt} 傷`); }
+    } else { narr(`${gB.name} 側身閃過，${gA.name} 一刀落空`); Bd.rage=clamp(Bd.rage+8,0,100); }
+    A.rage=clamp(A.rage+12,0,100);
+  } else if(kind==="heavy"){
+    lunge();
+    const hit=0.55 + (gA.trait==="brave"?0.05:0) - (gA.trait==="reckless"?0.08:0);
+    if(chance(hit)){
+      let dmg=dnum(14+gA.str*0.30*0.8, 14+gA.str*0.30*1.2), cnt=0;
+      if(Bd.guard){ dmg=Math.round(dmg*(gB.trait==="steady"?0.45:0.6)); Bd.guard=false; cnt=dnum(10+gB.str*0.18,14+gB.str*0.26); }
+      duelHit("a",dmg,"heavy");
+      narr(`${gA.name} 奮力猛擊，${gB.name} 連退數步（-${dmg}）`);
+      const back=Math.round(dmg*0.3); A.hp=Math.max(0,A.hp-back); narr(`反震之下，${gA.name} 亦受 ${back} 傷`);
+      if(cnt){ A.hp=Math.max(0,A.hp-cnt); narr(`${gB.name} 趁勢反刺，${gA.name} 再受 ${cnt} 傷`); }
+    } else { narr(`${gA.name} 用力過猛，露出破綻！`); Bd.rage=clamp(Bd.rage+15,0,100); }
+    A.rage=clamp(A.rage+20,0,100);
+  } else if(kind==="guard"){
+    narr(`${gA.name} 橫刀立馬，凝神待敵`);
+    A.guard=true; A.rage=clamp(A.rage+8,0,100);
+  } else if(kind==="ult"){
+    if(A.rage<100) return;
+    lunge();
+    let dmg=dnum(26+gA.str*0.45*0.9, 26+gA.str*0.45*1.1);
+    if(Bd.guard){ dmg=Math.round(dmg*0.75); Bd.guard=false; narr(`${gB.name} 舉刀硬架，仍被震開門戶`); }
+    duelHit("a",dmg,"ult"); sfx("boom");
+    narr(`「看刀！」${gA.name} 氣勢如虹，一擊中的（-${dmg}）`);
+    A.rage=0;
+  } else if(kind==="flee"){
+    const p=gA.trait==="cunning"?0.9:0.7;
+    if(chance(p)){ narr(`${gA.name} 撥馬回陣，全身而退`); d.over=true; d.result={win:"b",flee:true}; renderDuel(); return; }
+    narr(`${gA.name} 欲走，${gB.name} 追擊！`);
+    const dmg=dnum(8,14); duelHit("a",dmg); A.hp=Math.max(0,A.hp-dmg);
+    if(A.hp<=0){ duelResult("b"); return; }
+  }
+  renderDuel();
+  if(A.hp<=0){ duelResult("b"); return; }
+  if(Bd.hp<=0){ duelResult("a"); return; }
+  d.waiting=true;
+  setTimeout(()=>{ aiDuelAct(); }, 900);
+}
+function aiDuelAct(){
+  const d=DUEL; if(!d||d.over) return;
+  const B_=d.b, A=d.a, gB=B_.g, gA=A.g;
+  let kind="slash";
+  if(B_.rage>=100) kind="ult";
+  else if(B_.hp<B_.max*0.25 && chance(0.25)) kind="flee";
+  else if(chance(gB.trait==="reckless"?0.45:0.25)) kind="heavy";
+  else if(chance(0.2)) kind="guard";
+  d.fx=d.fx||[]; d.fx.push({el:"dpb",cls:["lunge","r"]});
+  if(kind==="slash"){
+    const hit=0.75+0.15*(gB.str-gA.str)/100;
+    if(chance(hit)){ const dmg=dnum(6+gB.str*0.18*0.8,6+gB.str*0.18*1.2);
+      let real=dmg;
+      let cnt=0;
+      if(A.guard){ real=Math.round(dmg*(gA.trait==="steady"?0.35:0.5)); A.guard=false; cnt=dnum(8+gA.str*0.16,12+gA.str*0.22); }
+      duelHit("b",real); d.log.push(`${gB.name} 反手一刀，${gA.name} 受創（-${real}）`);
+      if(cnt){ duelHit("a",cnt); d.log.push(`${gA.name} 橫刀反擊，${gB.name} 反受 ${cnt} 傷`); }
+    } else { d.log.push(`${gA.name} 格開來勢`); A.rage=clamp(A.rage+8,0,100); }
+    B_.rage=clamp(B_.rage+12,0,100);
+  } else if(kind==="heavy"){
+    const hit=0.55+(gB.trait==="brave"?0.05:0)-(gB.trait==="reckless"?0.08:0);
+    if(chance(hit)){ const dmg=dnum(14+gB.str*0.30*0.8,14+gB.str*0.30*1.2);
+      duelHit("b",dmg); d.log.push(`${gB.name} 猛攻得手，${gA.name} 血染戰袍（-${dmg}）`); }
+    else { d.log.push(`${gB.name} 猛攻落空，喘息未定`); A.rage=clamp(A.rage+15,0,100); }
+    B_.rage=clamp(B_.rage+20,0,100);
+  } else if(kind==="guard"){
+    B_.guard=true; d.log.push(`${gB.name} 收刀防守`); B_.rage=clamp(B_.rage+8,0,100);
+  } else if(kind==="ult"){
+    const dmg=dnum(26+gB.str*0.45*0.9,26+gB.str*0.45*1.1);
+    duelHit("b",dmg); d.log.push(`「受死！」${gB.name} 必殺一擊（-${dmg}）`); B_.rage=0;
+  } else if(kind==="flee"){
+    if(chance(gB.trait==="cunning"?0.9:0.7)){ d.log.push(`${gB.name} 敗走，不願再戰`); d.over=true; d.result={win:"a"}; }
+    else d.log.push(`${gB.name} 欲退不能`);
+  }
+  renderDuel();
+  if(A.hp<=0){ duelResult("b"); return; }
+  if(B_.hp<=0){ duelResult("a"); return; }
+  d.waiting=false;
+}
+function duelResult(win){
+  const d=DUEL; d.over=true; d.result={win};
+  const wg = win==="a"? d.a.g : d.b.g;
+  const lg = win==="a"? d.b.g : d.a.g;
+  d.log.push(`<span style="color:#e8c86a">${wg.name} 技高一籌，${lg.name} 翻身落馬！</span>`);
+  d.fallen = win==="a" ? "b" : "a";
+  renderDuel();
+}
+function duelEnd(){
+  const d=DUEL; if(!d) return;
+  const res=d.result||{win:"a"};
+  const winner = res.win==="a"? d.a.g : d.b.g;
+  const loser  = res.win==="a"? d.b.g : d.a.g;
+  // 戰果：負傷/俘虜
+  if(!res.flee){
+    const capChance = d.ctx.battle ? (S.cities[loser.city] && S.cities[loser.city].owner!==loser.faction ? 0.5:0.3) : 0.25;
+    if(chance(capChance)){
+      loser.prisoner=true; loser.faction=""; loser.loyalty=0;
+      log(`${loser.name} 為 ${winner.name} 所擒`);
+      toast(`${loser.name} 被擒！`);
+      if(d.ctx.battle){
+        const uu=BT? BT.units.find(u=>u.gid===loser.id):null;
+        if(uu){ uu.dead=true; blog(`${loser.name} 被擒，本部潰散`); }
+      }
+    } else {
+      loser.hp=1; loser.injured=3;
+      log(`${loser.name} 負傷敗走`);
+      if(d.ctx.battle){ const uu=BT? BT.units.find(u=>u.gid===loser.id):null; if(uu){ uu.troops=Math.max(0.3,uu.troops*0.6); uu.morale=Math.max(5,uu.morale-15);} }
+    }
+  }
+  // 士氣
+  if(d.ctx.battle && BT){
+    BT.units.forEach(u=>{
+      if(u.fac===winner.faction) u.morale=clamp(u.morale+12,0,100);
+      else if(u.fac===loser.faction) u.morale=clamp(u.morale-12,0,100);
+    });
+  }
+  DUEL=null;
+  if(d.ctx.battle && BT){ UI.scr="battle"; renderBattle(); }
+  else { UI.scr="map"; closeModal(); render(); }
+}
+
+/* =====================================================================
+   §8 AI —— 月度決策 / 戰場行為 / 抽象結算
+   ===================================================================== */
+function aiPhase(){
+  S._marches=[]; S._battleQueue=[];
+  Object.values(S.factions).forEach(f=>{
+    if(!f.alive || f.id===S.playerFaction || !f.cities.length) return;
+    f.cities.forEach(cid=>{
+      const c=S.cities[cid]; if(!c) return;
+      const gs=gensIn(cid,f.id);
+      if(!gs.length) return;
+      const best={pol:gs.slice().sort((a,b)=>b.pol-a.pol)[0], lead:gs.slice().sort((a,b)=>b.lead-a.lead)[0],
+                  cha:gs.slice().sort((a,b)=>b.cha-a.cha)[0], int:gs.slice().sort((a,b)=>b.int-a.int)[0]};
+      // 內政
+      if(c.agri<55){ c.agri=clamp(c.agri+Math.round(3+3*best.pol.pol/100),0,100); best.pol.stamina=clamp(best.pol.stamina-8,0,100); }
+      else if(c.comm<55){ c.comm=clamp(c.comm+Math.round(3+3*best.pol.pol/100),0,100); }
+      else if(c.order<45){ c.order=clamp(c.order+4,0,100); }
+      // 徵兵 / 訓練
+      if(c.troops < c.pop*0.18 && c.gold>25){
+        const add=Math.min(Math.round(c.gold*0.45/B.troopGold), Math.max(1,Math.round(c.pop*0.22-c.troops)));
+        c.troops+=add; c.gold-=add*B.troopGold; c.train=Math.round((c.train*0.8)+20*0.2);
+      }
+      if(c.train<62){ c.train=clamp(c.train+3+Math.round(3*best.lead.lead/100),0,100); c.morale=clamp(c.morale+2,0,100); }
+      // 褒賞
+      const low=gs.filter(g=>!g.isLord&&g.loyalty<62).sort((a,b)=>a.loyalty-b.loyalty)[0];
+      if(low && c.gold>25){ c.gold-=20; low.loyalty=clamp(low.loyalty+8,0,100); }
+      // 出征評估
+      if(c.troops>5){
+        const weak=neighbors(c).filter(n=>hostile(n,c)&&!allyBetween(f.id,n.owner)).sort((a,b)=>a.troops-b.troops)[0];
+        if(weak){
+          const my=Math.round(c.troops*0.65);
+          const need=weak.troops*1.15;
+          const vsPlayer = weak.owner===S.playerFaction;
+          const ok = vsPlayer ? (my>need*1.25 && chance(0.5)) : (my>need*0.95 && chance(0.9));
+          if(ok && c.food>my*0.6){
+            S._marches.push({from:c.id,to:weak.id,atk:f.id,def:weak.owner,
+              gens:gs.sort((a,b)=>b.lead-a.lead).slice(0,4).map(g=>g.id),
+              troops:my, food:Math.round(c.food*0.6), vsPlayer});
+            c.troops-=my; c.food=Math.round(c.food*0.4);
+          }
+        }
+      }
+      // 士氣自然回復
+      c.morale=clamp(c.morale+2,0,100);
+    });
+    // 名聲微升
+    f.fame=clamp(f.fame+0.5,0,100);
+  });
+  // 同一目標只留最強一路（其餘退兵回城）
+  const seenTo={};
+  S._marches = S._marches.filter(m=>{
+    const t=S.cities[m.to]; if(!t || t.owner!==m.def) return false;
+    if(seenTo[m.to]){ const b=S.cities[m.from]; if(b) b.troops+=m.troops; return false; }
+    seenTo[m.to]=1; return true;
+  });
+  // 處理出征
+  S._marches.forEach(m=>{
+    if(m.def===S.playerFaction) S._battleQueue.push(m);
+    else resolveAbstract(m);
+  });
+  S._pendingAdvance=true;
+  if(S._battleQueue.length) openNextBattle();
+  else finishMonth();
+}
+function allyBetween(a,b){ const fa=S.factions[a]; return !!(fa&&fa.ally&&fa.ally[b]); }
+function resolveAbstract(m){
+  const atkF=S.factions[m.atk], defF=S.factions[m.def];
+  const target=S.cities[m.to], base=S.cities[m.from];
+  if(!atkF||!defF||!target) return;
+  if(target.owner!==m.def) return;
+  const attPow = m.troops*(0.6+0.4*(base?base.train:50)/100)*rand(0.85,1.2);
+  const defPow = target.troops*(0.6+0.4*target.train/100)*(1+target.wall/8000)*rand(0.85,1.2);
+  if(attPow>defPow){
+    target.owner=m.atk; target.troops=Math.max(1,Math.round((m.troops-defPow*0.25)*0.8));
+    target.order=clamp(target.order-10,0,100);
+    if(!atkF.cities.includes(target.id)) atkF.cities.push(target.id);
+    defF.cities=defF.cities.filter(c=>c!==target.id);
+    if(!defF.cities.length) defF.alive=false;
+    log(`${target.name} 為 ${atkF.name} 所取`);
+  } else {
+    target.troops=Math.max(1,Math.round(target.troops*0.85));
+    if(base) base.troops+=Math.round(m.troops*0.85);
+  }
+}
+function openNextBattle(){
+  const m=S._battleQueue.shift();
+  if(!m){ finishMonth(); return; }
+  const city=S.cities[m.to];
+  const dg=gensIn(city.id,m.def).sort((a,b)=>b.lead-a.lead).slice(0,5);
+  const minTroops = m.troops? m.troops : 3;
+  if(!dg.length){ // 無將守城 → 直接陷落
+    city.owner=m.atk; city.troops=m.troops;
+    S.factions[m.atk].cities.push(city.id);
+    S.factions[m.def].cities=S.factions[m.def].cities.filter(c=>c!==city.id);
+    if(!S.factions[m.def].cities.length) S.factions[m.def].alive=false;
+    log(`${city.name} 無將可守，開城歸 ${factionName(m.atk)}`);
+    if(S._battleQueue.length) openNextBattle(); else finishMonth();
+    return;
+  }
+  startBattle({cityId:city.id, atk:m.atk, def:m.def, gens:m.gens, troops:m.troops,
+    food:m.food||Math.round(m.troops*2), from:m.from, playerSide:"D"});
+}
+function finishMonth(){
+  S._pendingAdvance=false;
+  closeModal();
+  if(myCities().length===0){ gameOver(); sfx("lose"); return; }
+  const alive=Object.values(S.factions).filter(f=>f.alive&&f.cities.length&&f.id!==S.playerFaction);
+  if(!alive.length){ victory(); sfx("win"); return; }
+  S.clock.m++; if(S.clock.m>12){ S.clock.m=1; S.clock.y++; }
+  S.turn=(S.turn||0)+1; S.clock.d=1;
+  startMonth(false);
+  sfx("month");
+  saveSlot("sg3.auto");
+  UI.scr="map"; render();
+  if(isMob()) window.scrollTo(0,0);
+}
+
+/* ---------- AI 戰場 ---------- */
+function aiBattleSide(){ stepAI(); }
+function stepAI(){
+  if(!BT||BT.over) return;
+  if(!BT.autoPlay && BT.side===BT.playerSide) return;
+  const side=BT.side;
+  const u=BT.units.find(x=>x.side===side&&!x.dead&&!x.acted);
+  if(!u){ afterAction(true); return; }
+  aiUnitAct(u);
+  renderBattle();
+  if(BT&&!BT.over && BT.side===side) setTimeout(stepAI, BT.fast?110:340);
+}
+function aiUnitAct(u){
+  if(u.chaos>0){ u.acted=true; blog(`${u.name} 混亂中，不能行動`); return; }
+  const enemies=BT.units.filter(x=>x.side!==u.side&&!x.dead);
+  if(!enemies.length){ u.acted=true; return; }
+  const tgt=enemies.sort((a,b)=>manh(u,a)-manh(u,b))[0];
+  // 相鄰則攻
+  if(manh(u,tgt)===1){
+    attackFrom(u,tgt); return;
+  }
+  // 弓兵遠射
+  if(u.type==="bow" && manh(u,tgt)<=(BT.weather==="霧"?2:3) && manh(u,tgt)>=2 && !u.moved){
+    shootFrom(u,tgt); return;
+  }
+  // 智將用計：居高落石、近距混亂
+  if(u.int>=68 && !u.moved && chance(0.32)){
+    const foe=enemies.find(e=>manh(u,e)<=3);
+    if(foe){
+      if(BT.tiles[u.y][u.x]===T.HILL && foe.y>u.y){ applyRock(u,foe); u.acted=true; return; }
+      if(foe.int<u.int && applyChaos(u,foe)){ u.acted=true; return; }
+    }
+  }
+  const r=reachable(u);
+  if(!BT.open){
+    // 城門未破：先向城門集結
+    let best=null, bestGap=99;
+    for(const k in r){
+      const [x,y]=k.split(",").map(Number);
+      if(y<3) continue;
+      if(unitAt(x,y)&&unitAt(x,y)!==u) continue;
+      const gap=Math.abs(x-10.5)+Math.abs(y-3);
+      if(gap<bestGap){ bestGap=gap; best={x,y}; }
+    }
+    if(best && (best.x!==u.x||best.y!==u.y)){ u.x=best.x; u.y=best.y; u.moved=true; }
+    if(manh(u,tgt)===1){ attackFrom(u,tgt); return; }
+    if(u.y===3 && u.x>=9 && u.x<=12){
+      const dmg=u.troops*45*rand(0.9,1.1); BT.gateHp-=dmg;
+      fx(u.x,2,"撞門 -"+Math.round(dmg*1000),"#ffd27a");
+      blog(`${u.name} 攻門，耐久 ${Math.max(0,Math.round(BT.gateHp))}`);
+      if(BT.gateHp<=0){ BT.open=true; BT.tiles[2][10]=T.CITY; BT.tiles[2][11]=T.CITY; blog("城門破！"); }
+    }
+    u.acted=true; return;
+  }
+  // 城門已破：包抄最近敵軍
+  let best=null, bestGap=manh(u,tgt);
+  for(const k in r){
+    const [x,y]=k.split(",").map(Number);
+    if(unitAt(x,y)&&unitAt(x,y)!==u) continue;
+    const gap=Math.abs(x-tgt.x)+Math.abs(y-tgt.y);
+    if(gap<bestGap){ bestGap=gap; best={x,y}; }
+  }
+  if(best){ u.x=best.x; u.y=best.y; u.moved=true; }
+  if(manh(u,tgt)===1){ attackFrom(u,tgt); return; }
+  u.acted=true;
+}
+function manh(a,b){ return Math.abs(a.x-b.x)+Math.abs(a.y-b.y); }
+
+/* ---------- 其他面板 ---------- */
+function genList(){
+  const gs=Object.values(S.generals).filter(g=>g.faction===S.playerFaction).sort((a,b)=>b.lead-a.lead);
+  openModal(`<div class="tiny" style="margin-bottom:6px">點武將卡可閱其列傳。</div>
+  <div class="cols" style="flex-wrap:wrap;gap:8px">
+    ${gs.map(g=>`<div class="pcard" data-act="genBio" data-arg="${g.id}" style="width:214px;cursor:pointer">
+      ${generateCartoonPortrait(g,52)}
+      <div style="flex:1"><div class="nm">${g.name} ${g.isLord?"<span class='tag'>君主</span>":""}</div>
+      <div class="st" style="font-size:11.5px">統${g.lead} 武${g.str} 智${g.int} 政${g.pol} 魅${g.cha}<br>
+      忠 ${g.loyalty} · ${S.cities[g.city]?S.cities[g.city].name:"—"} · ${traitName(g.trait)}</div></div>
+    </div>`).join("")}
+  </div>
+  <div class="hr"></div>
+  <button class="btn sm" data-act="duelDemo">單挑試演（任選兩將）</button>`, "武 將 一 覽");
+}
+function genBio(id){
+  const g=S.generals[id]; if(!g) return;
+  const c=S.cities[g.city];
+  const f= S.factions[g.faction];
+  const roles=[];
+  if(g.isLord) roles.push("君主"); else if(g.governor) roles.push("太守"); else if(g.advisor) roles.push("軍師");
+  const stat=(n,v)=>`<div><div class="tiny">${n}</div><div class="hl" style="font-size:15px">${v}</div></div>`;
+  openModal(`<div class="biowrap" style="display:flex;gap:12px;align-items:flex-start">
+      <div style="flex:none">${generateCartoonPortrait(g,96)}</div>
+      <div style="flex:1">
+        <div style="font-size:22px;color:var(--gold2);letter-spacing:3px">${g.name}</div>
+        <div class="tiny" style="margin-top:2px">
+          ${f?`<span style="color:${f.color}">${f.name}</span>`:"在野"}　${c?c.name:"—"}　${traitName(g.trait)}${roles.length?"　<span class='tag'>"+roles.join("·")+"</span>":""}
+        </div>
+        <div class="bstats" style="display:flex;gap:14px;margin-top:8px">${stat("統率",g.lead)}${stat("武力",g.str)}${stat("智力",g.int)}${stat("政治",g.pol)}${stat("魅力",g.cha)}</div>
+        <div class="tiny" style="margin-top:6px">忠誠 ${g.loyalty}　體力 ${Math.round(g.stamina||100)}　年齡 ${g.age}</div>
+      </div>
+    </div>
+    <div class="hr"></div>
+    <div class="hl" style="letter-spacing:2px">列 傳</div>
+    <div style="font-size:13.5px;line-height:1.95;margin-top:4px;color:#e6ecf8">
+      ${g.bio || "（此將史傳無載，事迹散見於地方志與演義，難以考實。）"}
+    </div>
+    <div class="note" style="margin-top:8px">※ 列傳取材自《三國志》與《三國演義》，部分細節為演義所增飾。</div>`, "武 將 列 傳");
+}
+function duelDemo(){
+  const gs=Object.values(S.generals).filter(g=>g.faction===S.playerFaction&&!g.dead&&!g.prisoner).sort((a,b)=>b.str-a.str);
+  const rows=gs.slice(0,12).map(g=>`<div class="pcard" data-act="demoPick" data-arg="${g.id}" style="margin-top:5px">
+    ${generateCartoonPortrait(g,36)}<div style="flex:1"><div class="nm">${g.name}</div>
+    <div class="st">武 ${g.str} · 統 ${g.lead} · ${traitName(g.trait)}</div></div></div>`).join("");
+  UI.demo=UI.demo||[];
+  openModal(`<div class="tiny">已選：${UI.demo.map(id=>S.generals[id].name).join(" vs ")||"（無）"}　選兩人後按開始</div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px">${rows}</div>
+    <div class="hr"></div>
+    <button class="btn gold" data-act="demoStart" ${UI.demo.length===2?"":"disabled"}>開 始 單 挑</button>`, "單 挑 試 演");
+}
+function demoPick(id){
+  UI.demo=UI.demo||[];
+  if(UI.demo.includes(id)) UI.demo=UI.demo.filter(x=>x!==id);
+  else if(UI.demo.length<2) UI.demo.push(id);
+  duelDemo();
+}
+
+/* ---------- 說明 ---------- */
+function helpModal(){
+  openModal(`<div style="font-size:13px;line-height:1.8">
+    <div class="hl">◆ 月度節奏</div>
+    每月有 AP（行動力），每道指令消耗 1 AP；AP 用盡或按「結束本月」即進入 AI 行動與月結算。
+    1 月徵稅（金）、7 月秋收（糧）；季節災害依「治水」與「民心」減免。
+    <div class="hl" style="margin-top:8px">◆ 取捨</div>
+    內政花金與體力；徵兵耗金、減人口與民心；稅率高則金多而民心散。
+    出征要帶糧：全軍每千兵每日耗糧 0.05（千），糧盡則士氣崩、逃兵增。
+    <div class="hl" style="margin-top:8px">◆ 戰場</div>
+    30 日內破城或殲敵。城門（兩格）耐久須撞破方可入城；入城格即勝。
+    夾擊 ×1.35、背擊 ×1.6；弓兵射程 2–3 格；火計需可燃地形。
+    <div class="hl" style="margin-top:8px">◆ 單挑</div>
+    相鄰敵將可發起；斬擊/猛攻/防禦/必殺（怒氣滿）/撤退。勝者全軍士氣 +12。
+    <div class="hl" style="margin-top:8px">◆ 存檔</div>
+    5 個手動槽 + 自動槽；可匯出／匯入 JSON。
+    <div class="hl" style="margin-top:8px">◆ 手機</div>
+    直向螢幕自動切換：地圖縱向堆疊、棋盤縮圖（部隊名浮於圈上）、單挑改雙人立繪縱排、城池面板全螢幕分頁。
+    <br>全頁可雙指放大（瀏覽器縮放）；戰場另有「放大棋盤」鍵，循環 1× / 1.4× / 1.8×，放大後可左右滑動觀看。
+    <div class="note" style="margin-top:10px">本作為 1992 年《三國志III》之復古體驗重製，非原版移植。</div>
+  </div>`, "說 明");
+}
+function intelModal(){
+  const me=S.factions[S.playerFaction];
+  const others=Object.values(S.factions).filter(f=>f.id!==S.playerFaction);
+  openModal(`<div class="hl">我方：${me.name}</div>
+    <div class="tiny">城 ${me.cities.length} · 名聲 ${Math.round(me.fame)} · 武將 ${Object.values(S.generals).filter(g=>g.faction===me.id).length}</div>
+    <div class="hr"></div>
+    ${others.map(f=>`<div style="margin-bottom:8px">
+      <div style="color:${f.color};font-size:13px">${f.name} ${f.alive?"":"（亡）"} ${allyBetween(S.playerFaction,f.id)?"<span class='tag'>同盟</span>":""}</div>
+      <div class="tiny">城 ${f.cities.length} · 兵 ${fmt(f.cities.reduce((a,c)=>a+(S.cities[c]?S.cities[c].troops:0),0))} · 名聲 ${Math.round(f.fame)}</div>
+    </div>`).join("")}`, "勢 力 情 報");
+}
+
+/* =====================================================================
+   §9 BOOT —— 事件路由
+   ===================================================================== */
+function saveMenu(){
+  const rows = SLOTS.slice(0,5).map((k,i)=>{
+    const m=slotMeta(k);
+    return `<div style="display:flex;gap:6px;align-items:center;margin-bottom:6px;border:1px solid #35507f;padding:6px">
+      <div style="flex:1"><div class="nm">第 ${i+1} 槽</div>
+        <div class="st tiny">${m?`${m.y}年${m.m}月 · ${m.fac} · 城 ${m.cities}`:"（空）"}</div></div>
+      <button class="btn sm" data-act="doSave" data-arg="${k}" ${S?"":"disabled"}>存</button>
+      <button class="btn sm" data-act="doLoad" data-arg="${k}" ${m?"":"disabled"}>讀</button>
+    </div>`;
+  }).join("");
+  openModal(`${rows}
+    <div class="hr"></div>
+    <div style="display:flex;gap:8px;align-items:center">
+      <button class="btn sm" data-act="export">匯出 JSON</button>
+      <label class="btn sm" style="display:inline-block">匯入 JSON<input type="file" accept=".json" style="display:none" onchange="importSave(this.files[0])"></label>
+      <button class="btn sm" data-act="doLoad" data-arg="sg3.auto">讀自動存檔</button>
+    </div>`, "存 檔 / 讀 檔");
+}
+function onUnitClick(uid){
+  const u=BT.units.find(x=>x.uid===uid); if(!u) return;
+  const sel=selUnit();
+  if(u.side!==BT.playerSide){
+    if(!sel){ toast("先選我方部隊"); return; }
+    if(BT.bmode==="shoot"){ shootFrom(sel,u); return; }
+    if(BT.bmode==="fire"){ fireAt(u.x,u.y); return; }
+    if(BT.bmode==="chaos"){ chaosAt(u.x,u.y); return; }
+    if(BT.bmode==="rock"){ rockAt(u.x,u.y); return; }
+    if(BT.bmode==="attack"){ if(manh(sel,u)===1) attackFrom(sel,u); else toast("須相鄰方可攻擊"); return; }
+    if(manh(sel,u)===1 && !sel.acted){ attackFrom(sel,u); return; }
+    toast("須相鄰方可攻擊");
+    return;
+  }
+  selectUnit(uid);
+}
+function onTileClick(x,y){
+  if(BT.bmode==="move"){
+    if(BT.hl && BT.hl[x+","+y]!==undefined) doMove(x,y);
+    else toast("不可到達");
+    return;
+  }
+  if(BT.bmode==="fire"){ fireAt(x,y); return; }
+  if(BT.bmode==="chaos"){ chaosAt(x,y); return; }
+  if(BT.bmode==="rock"){ rockAt(x,y); return; }
+  if(BT.bmode==="water"){ waterAt(x,y); return; }
+  const o=unitAt(x,y);
+  if(o && o.side!==BT.playerSide){ onUnitClick(o.uid); return; }
+  if(!o){ BT.bmode="idle"; BT.sel=null; BT.hl=null; renderBattle(); }
+}
+function dispatcher(act,arg,node){
+  switch(act){
+    case "newGame": newGameMenu(); break;
+    case "pickScen": pickScen(arg); break;
+    case "pickFac": { const [sid,f]=arg.split(":"); initGame(sid,f); closeModal(); break; }
+    case "loadMenu": loadMenu(); break;
+    case "doLoad": loadSlot(arg); closeModal(); break;
+    case "doSave": saveSlot(arg); saveMenu(); break;
+    case "export": exportSave(); break;
+    case "selCity": S.sel=arg; UI.bmode="idle"; render(); break;
+    case "openCity": openCity(arg||S.sel); break;
+    case "tab": UI.tab=arg; UI.pick=null; renderCityModal(); break;
+    case "pickCmd": UI.pick={cmd:arg,label:DOM_CMDS.find(c=>c.k===arg).n}; renderCityModal(); break;
+    case "pickKind": UI.pick={kind:arg}; renderCityModal(); break;
+    case "pickMil": UI.pick={mil:arg}; renderCityModal(); break;
+    case "pickCancel": UI.pick=null; renderCityModal(); break;
+    case "pickGen":
+      if(UI.tab==="domestic") execDev(UI.pick.cmd,arg);
+      else if(UI.pick && UI.pick.kind==="explore") execExplore(arg);
+      else if(UI.pick && UI.pick.kind==="reward") execReward(arg);
+      else if(UI.pick.mil==="train") execTrain(arg);
+      else if(UI.pick.mil==="move") execMove(arg);
+      break;
+    case "pickTarget": execRecruit(arg); break;
+    case "prisoner": { const [id,w]=arg.split(":"); prisonerAct(id,w); break; }
+    case "appoint": appoint(arg); break;
+    case "setTax": setTax(arg); break;
+    case "trade": trade(arg); break;
+    case "draft": execDraft(+arg); break;
+    case "supply": supplyMenu(); break;
+    case "supplyTo": execSupply(arg); break;
+    case "moveTo": execMoveTo(arg); break;
+    case "marchMenu": if(S.viewRole==="adv"){ toast("軍師視角不可出征"); break; } marchMenu(arg); break;
+    case "marchPrep": marchPrep(arg); break;
+    case "togGen": execTogGen(arg); break;
+    case "togTroops": UI.march.tp=+arg; renderMarch(); break;
+    case "togAuto": UI.march.auto=!UI.march.auto; renderMarch(); break;
+    case "bFast": if(BT) BT.fast=!BT.fast; renderBattle(); break;
+    case "briefing": showBriefing(); break;
+    case "bZoom": if(BT){ BT.zoom = BT.zoom>=1.8?1:BT.zoom>=1.4?1.8:1.4; TILE=calcTile(); BT.domBuilt=false; renderBattle(); } break;
+    case "togFood": UI.march.fp=+arg; renderMarch(); break;
+    case "goBattle": goBattle(); break;
+    case "diplo": if(S.viewRole!=="lord"){ toast("僅君主可行外交"); break; } execDiplo(arg); break;
+    case "role": S.viewRole=arg; render(); toast(arg==="lord"?"君主視角":arg==="gov"?"太守視角":"軍師視角"); break;
+    case "openSave": saveMenu(); break;
+    case "endMonth": if(UI.bmode!=="idle"){ toast("請先結束當前指令"); break; } endMonth(); break;
+    case "closeModal": closeModal(); break;
+    case "help": helpModal(); break;
+    case "mute": toggleMute(); break;
+    case "genList": genList(); break;
+    case "genBio": genBio(arg); break;
+    case "intel": intelModal(); break;
+    case "duelDemo": UI.demo=[]; duelDemo(); break;
+    case "demoPick": demoPick(arg); break;
+    case "demoStart": { const [a,b]=UI.demo; closeModal(); startDuel(a,b,{demo:true}); break; }
+    case "toTitle": S=null; UI.scr="title"; closeModal(); render(); break;
+    /* 戰場 */
+    case "bMove": cmdMove(); break;
+    case "bAttack": cmdAttackMode(); break;
+    case "bShoot": cmdShoot(); break;
+    case "bFire": cmdFire(); break;
+    case "bChaos": cmdChaos(); break;
+    case "bRock": cmdRock(); break;
+    case "bWater": cmdWater(); break;
+    case "bSiege": cmdSiege(); break;
+    case "bWait": { const u=selUnit(); if(!u) break; u.acted=true; u.moved=true; BT.sel=null; afterAction(); break; }
+    case "bDuel": bDuelStart(); break;
+    case "bRetreat": endBattle(false,"我軍主動撤退"); break;
+    /* 單挑 */
+    case "duelAct": duelAct(arg); break;
+    case "duelEnd": duelEnd(); break;
+  }
+}
+function bDuelStart(){
+  const u=selUnit(); if(!u) return;
+  if(u.moved){ toast("移動後不可發起單挑"); return; }
+  const tgt=BT.units.find(x=>x.side!==u.side&&!x.dead&&manh(u,x)===1);
+  if(!tgt){ toast("須與敵將相鄰"); return; }
+  const dg=S.generals[tgt.gid], mg=S.generals[u.gid];
+  let p=0.20+(mg.str-dg.str)/150+0.25*dg.fame/100-0.15*dg.lead/100;
+  if(dg.trait==="benevolent") p-=0.10; if(dg.trait==="proud") p+=0.15; if(dg.trait==="reckless") p+=0.10;
+  if(dg.isLord) p-=0.15;
+  p=clamp(p,0.10,0.92);
+  if(!chance(p)){ toast(`${dg.name} 拒絕單挑`); blog(`${dg.name} 橫刀不應`); u.acted=true; afterAction(); return; }
+  u.acted=true; BT.sel=null;
+  startDuel(mg.id, dg.id, {battle:true});
+}
+
+document.addEventListener("click", e=>{
+  const t=e.target;
+  if(BT && UI.scr==="battle"){
+    const ue=t.closest(".unit");
+    if(ue){ onUnitClick(ue.dataset.uid); return; }
+    const te=t.closest(".tile");
+    if(te){ onTileClick(+te.dataset.tx, +te.dataset.ty); return; }
+  }
+  const a=t.closest("[data-act]");
+  if(!a) return;
+  if(a.dataset.act!=="mute") sfx("tap");
+  dispatcher(a.dataset.act, a.dataset.arg, a);
+});
+document.addEventListener("keydown", e=>{
+  if(e.key==="Escape"){ if(el("modal") && el("modal").classList.contains("on")) closeModal();
+    else if(BT){ endBattle(false,"掛印收兵"); } }
+});
+function isMob(){ return innerWidth < 820; }
+function fit(){
+  const mob=isMob();
+  document.body.classList.toggle("mob",mob);
+  el("stage").style.transform = mob? "none" : `scale(${Math.min(innerWidth/1000, innerHeight/620)})`;
+}
+window.addEventListener("resize", ()=>{
+  const wasMob=document.body.classList.contains("mob");
+  fit();
+  if(wasMob!==isMob()){
+    if(BT){ TILE=calcTile(); BT.domBuilt=false; }
+    render();
+  }
+});
+
+/* 啟動 */
+fit();
+UI.scr="title";
+render();
+
+</script>
+</body>
+</html>
+</content>
