@@ -1402,13 +1402,13 @@ function sideHTML(c){
     <div class="tiny">太守：<span class="hl">${g?g.name:"（未任）"}</span>${g?` 統${g.lead} 武${g.str} 智${g.int}`:""}</div>
     <div class="tiny" style="margin-top:3px">駐將：${list.map(x=>x.name).join("、")||"（無）"}</div>
     <div class="hr"></div>
-    <div data-act="briefing" style="border:1px solid #35507f;background:#0a1936;padding:6px;margin-top:2px;cursor:pointer">
+    <div data-act="advice" style="border:1px solid #35507f;background:#0a1936;padding:6px;margin-top:2px;cursor:pointer">
       <div style="display:flex;gap:6px;align-items:flex-start">
         ${adv&&adv.g?generateCartoonPortrait(adv.g,40):`<div class="por" style="width:40px;height:40px;border:1px solid #35507f"></div>`}
         <div style="flex:1;font-size:12px;line-height:1.55;color:#dfe6f5">
           <div class="tiny" style="color:var(--gold2)">軍師建言${adv&&adv.g?` · ${adv.g.name}`:""}</div>
           ${adv?adv.text:`主公，帳中尚無軍師，宜擇智者任之。`}
-          <div class="tiny" style="color:#7f93b8;margin-top:3px">▸ 點此重溫本月三條奏事</div>
+          <div class="tiny" style="color:#7f93b8;margin-top:3px">▸ 展閱軍師獻策（可就地採納）</div>
         </div>
       </div>
     </div>
@@ -1422,6 +1422,7 @@ function footHTML(){
   const busy = UI.bmode!=="idle";
   return `<div class="foot frame">
     <button class="btn" data-act="openCity" data-arg="${S.sel}">城 市 政 務</button>
+    <button class="btn gold" data-act="advice">軍 師 獻 策</button>
     <button class="btn" data-act="genList">武 將 一 覽</button>
     <button class="btn" data-act="intel">勢 力 情 報</button>
     <div class="spacer" style="flex:1"></div>
@@ -1435,6 +1436,190 @@ function advisorFor(c){
   if(!adv) return {g:null, text:"主公，帳中尚無軍師，宜擇智者任之。"};
   const rules = ADVISOR_RULES.filter(r=>r.cond(c,f,S)).sort((a,b)=>a.pri-b.pri).slice(0,1);
   return {g:adv, text: rules.length? rules[0].text(c,S) : "宜勸農積穀，以俟天時。"};
+}
+
+/* ---------- 主軍師獻策：遍察諸城，分內政／軍事／人事／出征四門，可就地採納 ---------- */
+const ADV_COL = {dom:"#8fd0a0", mil:"#e8c86a", per:"#c8a6ff", war:"#ff9a7a"};
+function advPickGen(c, key){
+  const gs = gensIn(c.id, S.playerFaction).filter(g=>!g.injured);
+  if(!gs.length) return null;
+  const w = {pol:g=>g.pol, lead:g=>g.lead, int:g=>g.int, cha:g=>g.cha}[key] || (g=>g.int);
+  return gs.slice().sort((a,b)=>w(b)-w(a))[0];
+}
+function foodDaysOf(c){ return Math.floor(c.food/Math.max(0.1,c.troops*B.foodPerKiloDay)); }
+function strategistScan(){
+  const my = myCities();
+  const adv = advisorOf(S.playerFaction);
+  const items = [];
+  /* ---- 內政 ---- */
+  const cands = [];
+  my.forEach(c=>{
+    [["agri",1],["comm",1],["water",(S.clock.m>=4&&S.clock.m<=9)?1.4:0.75],["order",1.2]].forEach(p=>{
+      const k=p[0]; if(c[k]>=88) return;
+      cands.push({c,k,w:(100-c[k])*p[1]});
+    });
+  });
+  cands.sort((a,b)=>b.w-a.w);
+  const seenDom = {};
+  let domN = 0;
+  for(const cd of cands){
+    if(seenDom[cd.k] || domN>=2) continue;
+    const g = advPickGen(cd.c,"pol"); if(!g) continue;
+    const gold = B.devGold[cd.k], label = statName(cd.k);
+    const base=(0.45+0.55*g.pol/100)*(0.90+0.20*(g.cha-50)/50);
+    const dd = Math.max(1,Math.round(B.devBase[cd.k]*base*(1-0.6*cd.c[cd.k]/100)));
+    const ok = S.ap>0 && cd.c.gold>=gold && g.stamina>=B.devStamina;
+    const why = S.ap<=0 ? "本月行動力已盡" : cd.c.gold<gold ? `金不足（需 ${gold}）` : `${g.name} 體力不足（${Math.round(g.stamina)}）`;
+    const tail = cd.k==="agri"?"田畝荒疏":cd.k==="comm"?"市集冷清":cd.k==="water"?"堤防單薄":"民怨未平";
+    items.push({cat:"dom", cityName:cd.c.name, title:`${cd.c.name} · ${label}`,
+      text:`${label}僅 ${Math.round(cd.c[cd.k])}，${tail}；遣 ${g.name}（政 ${g.pol}）${label}，約可 +${dd}。`,
+      cost:`金 ${gold} · AP 1`, ok, why,
+      run:function(){ UI.cityId=cd.c.id; UI.pick=null; execDev(cd.k,g.id); }});
+    seenDom[cd.k]=true; domN++;
+  }
+  /* ---- 軍事 ---- */
+  const hungry = my.slice().sort((a,b)=>foodDaysOf(a)-foodDaysOf(b))[0];
+  if(hungry && hungry.troops>0 && foodDaysOf(hungry)<45){
+    const d=foodDaysOf(hungry), cost=30;
+    const ok = hungry.gold>=cost;
+    items.push({cat:"mil", cityName:hungry.name, title:`${hungry.name} · 糴糧`,
+      text:`存糧僅夠 ${d} 日（兵 ${fmt(hungry.troops)}），敵若來犯不逾月；宜先買糧，約得 ${fmt(Math.round(30*1.5*(0.8+hungry.comm/200)))} 石。`,
+      cost:"金 30（不耗 AP）", ok:ok, why: ok?"":"該城金不足",
+      run:function(){ UI.cityId=hungry.id; trade("buy30"); }});
+  }
+  const thin = my.slice().sort((a,b)=>(a.troops/(a.pop*B.troopPopCap))-(b.troops/(b.pop*B.troopPopCap)))[0];
+  if(thin && thin.troops < thin.pop*B.troopPopCap*0.6){
+    const units=10, cost=units*B.troopGold;
+    const ok = S.ap>0 && thin.gold>=cost && thin.troops+units<=thin.pop*B.troopPopCap;
+    const whyDraft = S.ap<=0 ? "本月行動力已盡" : thin.gold<cost ? `金不足（需 ${cost}）` : "人口已盡，募兵不得";
+    items.push({cat:"mil", cityName:thin.name, title:`${thin.name} · 徵兵`,
+      text:`兵 ${fmt(thin.troops)}，僅及人口上限 ${fmt(Math.round(thin.pop*B.troopPopCap))} 之 ${Math.round(thin.troops/(thin.pop*B.troopPopCap)*100)}%；宜募兵一萬，壯其聲勢（民心略降）。`,
+      cost:`金 ${cost} · AP 1`, ok, why: ok?"":whyDraft,
+      run:function(){ UI.cityId=thin.id; execDraft(units); }});
+  }
+  const raw = my.filter(c=>c.train<60 && c.troops>0).sort((a,b)=>a.train-b.train)[0];
+  if(raw){
+    const g = advPickGen(raw,"lead");
+    if(g){
+      const ok = S.ap>0 && g.stamina>=B.trainStamina;
+      items.push({cat:"mil", cityName:raw.name, title:`${raw.name} · 練兵`,
+        text:`訓練僅 ${raw.train}，野戰易潰；命 ${g.name}（統 ${g.lead}）操演，約 +${Math.round(B.trainBase+4*g.lead/100)}，士氣亦升。`,
+        cost:"AP 1 · 體力 15", ok, why: ok?"":(S.ap<=0?"本月行動力已盡":`${g.name} 體力不足`),
+        run:function(){ UI.cityId=raw.id; UI.pick=null; execTrain(g.id); }});
+    }
+  }
+  /* ---- 人事 ---- */
+  if(!adv){
+    const best = my.map(c=>({c:c,g:advPickGen(c,"int")})).filter(x=>x.g).sort((a,b)=>b.g.int-a.g.int)[0];
+    if(best){
+      items.push({cat:"per", cityName:best.c.name, title:"任命軍師",
+        text:`帳中尚無軍師，建言只能泛論。${best.c.name} 有 ${best.g.name}（智 ${best.g.int}），宜拜為軍師，自此謀劃可及四方。`,
+        cost:"不耗 AP", ok:true,
+        run:function(){ UI.cityId=best.c.id; appoint("advisor"); }});
+    }
+  }
+  const lowLoy = Object.values(S.generals).filter(g=>g.faction===S.playerFaction && !g.isLord && g.loyalty<60 && g.city && S.cities[g.city])
+    .sort((a,b)=>a.loyalty-b.loyalty)[0];
+  if(lowLoy){
+    const c = S.cities[lowLoy.city];
+    const ok = S.ap>0 && c.gold>=20;
+    items.push({cat:"per", cityName:c.name, title:`${lowLoy.name} · 褒賞`,
+      text:`${lowLoy.name}（${c.name}）忠誠僅 ${lowLoy.loyalty}，久必生變；賜金帛以固其心，約 +6~12。`,
+      cost:"金 20 · AP 1", ok, why: ok?"":(S.ap<=0?"本月行動力已盡":"該城金不足"),
+      run:function(){ UI.cityId=c.id; UI.pick=null; execReward(lowLoy.id); }});
+  }
+  let wild=null;
+  my.forEach(c=>{
+    const env = gensIn(c.id,S.playerFaction).slice().sort((a,b)=>b.cha-a.cha)[0];
+    if(!env) return;
+    wildIn(c.id).forEach(w=>{
+      const p = recruitChance(env,w);
+      if(!wild || p>wild.p) wild={c:c,w:w,env:env,p:p};
+    });
+  });
+  if(wild && wild.p>=0.18){
+    items.push({cat:"per", cityName:wild.c.name, title:`登用 ${wild.w.name}`,
+      text:`${wild.c.name} 有在野之士 ${wild.w.name}（統 ${wild.w.lead} 武 ${wild.w.str} 智 ${wild.w.int}），遣 ${wild.env.name}（魅 ${wild.env.cha}）往聘，成算約 ${Math.round(wild.p*100)}%。`,
+      cost:"AP 1", ok:S.ap>0, why:S.ap>0?"":"本月行動力已盡",
+      run:function(){ UI.cityId=wild.c.id; UI.pick=null; execRecruit(wild.w.id); }});
+  }
+  /* ---- 出征 ---- */
+  let bestWar=null;
+  my.forEach(c=>{
+    neighbors(c).filter(n=>hostile(n,c)).forEach(t=>{
+      if(c.troops<3) return;
+      const ratio = c.troops/Math.max(1,t.troops);
+      const days = foodDaysOf(c);
+      if(ratio<1.3 || days<12) return;
+      let sc = ratio*2 + ((t.flags&&t.flags.openGate)?3:0) + (70-t.train)/20 - (c.train<45?1.2:0);
+      if(!bestWar || sc>bestWar.sc) bestWar={from:c,to:t,sc:sc,days:days,ratio:ratio};
+    });
+  });
+  if(bestWar){
+    const b=bestWar, g=advPickGen(b.from,"lead");
+    const ok = S.ap>0 && b.from.troops>=2 && b.from.food>0;
+    items.push({cat:"war", cityName:`${b.from.name} → ${b.to.name}`, title:"出征",
+      text:`${b.from.name} 兵 ${fmt(b.from.troops)} 對 ${b.to.name}（${factionName(b.to.owner)}）兵 ${fmt(b.to.troops)}，眾寡懸殊；守軍訓練 ${b.to.train}、城牆 ${Math.round(b.to.wall)}${(b.to.flags&&b.to.flags.openGate)?"，且有內應可啟城門":""}。以 ${g?g.name:"諸將"} 為將，可圖此城。`,
+      cost:"AP 1 · 兵糧自城中撥", ok, why: ok?"":"行動力或兵糧不足", btn:"編 成 ▶",
+      run:function(){ UI.cityId=b.from.id; marchPrep(b.from.id+":"+b.to.id);
+        if(UI.march){ UI.march.tp=0.7; UI.march.fp=0.7; renderMarch(); } return "modal"; }});
+  }
+  const nFood = my.filter(c=>foodDaysOf(c)<45).length;
+  const nOrder = my.filter(c=>c.order<45).length;
+  const nThin = my.filter(c=>c.troops<c.pop*B.troopPopCap*0.6).length;
+  const nLoy = Object.values(S.generals).filter(g=>g.faction===S.playerFaction&&!g.isLord&&g.loyalty<60).length;
+  let summary = `臣遍察 ${my.length} 城：糧絀 ${nFood} 城、民怨 ${nOrder} 城、兵微 ${nThin} 城、忠誠可慮 ${nLoy} 人${bestWar?`；可圖者 ${bestWar.to.name}`:"；四鄰暫無可乘之隙"}。`;
+  if(!adv) summary += "　帳中無軍師，所陳僅及皮毛。";
+  else if(adv.int<70) summary += "　臣智略淺薄，所陳未必盡善。";
+  return {items:items, summary:summary, adv:adv, my:my};
+}
+function showAdvice(){
+  if(!S||!S.playerFaction||UI.scr!=="map") return;
+  if(BT&&!BT.over) return;
+  const scan = strategistScan();
+  UI.adv = scan.items;
+  const adv = scan.adv;
+  let body = `<div style="display:flex;gap:10px;align-items:flex-start">
+    ${adv?generateCartoonPortrait(adv,78):`<div class="por" style="width:78px;height:78px;border:1px solid #35507f"></div>`}
+    <div style="flex:1">
+      <div style="color:var(--gold2);letter-spacing:2px;font-size:15px">${adv?adv.name:"幕僚（暫代）"}${adv?`　<span class="tiny">智 ${adv.int}</span>`:""}</div>
+      <div style="margin-top:3px;font-size:12.5px;line-height:1.65;color:#dfe6f5">${scan.summary}</div>
+      <div class="tiny" style="color:#9fb0cc;margin-top:3px">按「採納」即當場施行，消耗 AP／金；不採納者分文不費。</div>
+    </div></div><div class="hr"></div>`;
+  [["dom","內 政"],["mil","軍 事"],["per","人 事"],["war","出 征"]].forEach(function(p){
+    const k=p[0];
+    const list = scan.items.map(function(it,i){return {it:it,i:i};}).filter(function(x){return x.it.cat===k;});
+    if(!list.length) return;
+    body += `<div style="margin-top:10px;display:flex;align-items:center;gap:8px">
+      <span style="color:${ADV_COL[k]};letter-spacing:3px;font-size:13px">${p[1]}</span>
+      <span style="flex:1;height:1px;background:linear-gradient(90deg,${ADV_COL[k]}66,transparent)"></span></div>`;
+    list.forEach(function(x){
+      const it=x.it;
+      body += `<div style="display:flex;gap:8px;align-items:flex-start;margin:7px 0;padding:6px 0 6px 9px;border-left:2px solid ${it.ok?ADV_COL[k]:"#3a4a66"}">
+        <div style="flex:1">
+          <div style="font-size:13px"><b style="color:${it.ok?ADV_COL[k]:"#7f8ea8"}">${it.title}</b>　<span class="tiny">${it.cost||""}</span></div>
+          <div style="font-size:12.5px;line-height:1.65;color:#dfe6f5">${it.text}</div>
+          ${it.ok?"":`<div class="tiny bad">${it.why||"條件不足"}</div>`}
+        </div>
+        <button class="btn sm ${it.ok?"gold":""}" data-act="adopt" data-arg="${x.i}" ${it.ok?"":"disabled"}>${it.btn||"採 納"}</button>
+      </div>`;
+    });
+  });
+  body += `<div class="hr"></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap">
+      <button class="btn sm" data-act="briefing">本月三條奏事</button>
+      <button class="btn" data-act="closeModal" style="flex:1">退 下</button>
+    </div>
+    <div class="note" style="margin-top:6px">※ 掃描我方全部城池與其相鄰敵城，數據取自本月狀態；採納後即時重算。</div>`;
+  openModal(body, "軍 師 獻 策");
+}
+function adoptAdvice(i){
+  const it=(UI.adv||[])[i]; if(!it) return;
+  if(!it.ok){ toast(it.why||"條件不足"); return; }
+  let r=null; try{ r=it.run?it.run():null; }catch(err){ toast("施行失敗"); return; }
+  if(r==="modal"){ render(); return; }
+  render();
+  showAdvice();
 }
 
 /* ---------- 月循環 ---------- */
@@ -1533,7 +1718,7 @@ function showBriefing(){
       </div>`).join("")}
     <div class="hr"></div>
     <div class="note">※ 建言依當前糧草、敵情、練兵、民心與時令自動排序；軍師智力越高，著眼越準。</div>
-    <div style="margin-top:10px"><button class="btn gold" data-act="closeModal">閱 畢</button></div>`, "軍 師 奏 事");
+    <div style="margin-top:10px;display:flex;gap:8px"><button class="btn gold" data-act="advice">展閱軍師獻策 ▶</button><button class="btn" data-act="closeModal">閱 畢</button></div>`, "軍 師 奏 事");
 }
 function disasterCheck(city, m){
   let p = 0.08 + 0.20*(1-city.water/100) + 0.10*(1-city.order/100);
@@ -3223,6 +3408,8 @@ function helpModal(){
     <div class="hl">◆ 月度節奏</div>
     每月有 AP（行動力），每道指令消耗 1 AP；AP 用盡或按「結束本月」即進入 AI 行動與月結算。
     1 月徵稅（金）、7 月秋收（糧）；季節災害依「治水」與「民心」減免。
+    <div class="hl" style="margin-top:8px">◆ 軍師獻策</div>
+    每月撥冗一覽「軍師獻策」：主軍師遍察諸城，分內政／軍事／人事／出征四門條陳，每條附代價；按「採納」即當場施行，不必再逐層開城點將。
     <div class="hl" style="margin-top:8px">◆ 取捨</div>
     內政花金與體力；徵兵耗金、減人口與民心；稅率高則金多而民心散。
     出征要帶糧：全軍每千兵每日耗糧 0.05（千），糧盡則士氣崩、逃兵增。
@@ -3341,6 +3528,8 @@ function dispatcher(act,arg,node){
     case "togAuto": UI.march.auto=!UI.march.auto; renderMarch(); break;
     case "bFast": if(BT) BT.fast=!BT.fast; renderBattle(); break;
     case "briefing": showBriefing(); break;
+    case "advice": showAdvice(); break;
+    case "adopt": adoptAdvice(+arg); break;
     case "bZoom": if(BT){ BT.zoom = BT.zoom>=1.8?1:BT.zoom>=1.4?1.8:1.4; TILE=calcTile(); BT.domBuilt=false; renderBattle(); } break;
     case "togFood": UI.march.fp=+arg; renderMarch(); break;
     case "goBattle": goBattle(); break;
